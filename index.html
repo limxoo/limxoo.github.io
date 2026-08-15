@@ -1,0 +1,2524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="우표첩">
+<meta name="theme-color" content="#F2F2F7">
+<title>우표첩</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root{
+    --paper:#F2F2F7;
+    --paper-light:#FFFFFF;
+    --card:#FFFFFF;
+    --ink:#1C1C1E;
+    --ink-soft:#8E8E93;
+    --red:#007AFF;
+    --gold:#FF9500;
+    --green:#34C759;
+    --teal:#007AFF;
+    --gray:#8E8E93;
+    --line: #E5E5EA;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  *{ scrollbar-width:none; -ms-overflow-style:none; }
+  *::-webkit-scrollbar{ display:none; width:0; height:0; }
+  body{margin:0;padding:0;}
+  html,body{
+    height:100%;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,sans-serif;
+    overflow:hidden;
+  }
+  .num{font-variant-numeric:tabular-nums;}
+  #app{
+    max-width:520px;
+    margin:0 auto;
+    height:100%;
+    background:var(--paper);
+    display:flex;
+    flex-direction:column;
+    position:relative;
+  }
+  header{
+    display:flex; align-items:center; gap:12px;
+    padding: calc(14px + env(safe-area-inset-top)) 16px 10px;
+    background:rgba(242,242,247,0.94); backdrop-filter:blur(10px);
+    position:sticky; top:0; z-index:10;
+    border-bottom:1px solid var(--line);
+  }
+  header h1{ font-weight:800; font-size:26px; margin:0; letter-spacing:-0.4px; }
+  header p{ margin:1px 0 0; font-size:12.5px; color:var(--ink-soft); }
+  .account-btn{
+    width:34px; height:34px; border-radius:50%; border:none; background:var(--card); color:var(--ink-soft);
+    display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); flex:0 0 auto; padding:0;
+  }
+  .account-btn.connected{ color:var(--red); }
+
+  main{ flex:1; padding:14px 16px 90px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .tabbar{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:0;
+    width:100%; max-width:520px; display:flex;
+    background:rgba(255,255,255,0.94); backdrop-filter:blur(10px); border-top:1px solid var(--line);
+    z-index:20;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar button{
+    flex:1; background:none;border:none; padding:9px 4px 8px;
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    color:var(--gray); font-family:inherit; font-size:11px;
+  }
+  .tabbar button.active{ color:var(--red); }
+  .tabbar svg{width:22px;height:22px;}
+
+  h2.section-title{ font-weight:700; font-size:20px; margin:2px 0 14px; color:var(--ink); letter-spacing:-0.3px; }
+  .eyebrow{ font-size:12px; color:var(--ink-soft); font-weight:600; margin-bottom:2px; }
+
+  button{ font-family:inherit; cursor:pointer; }
+  .btn{ border:none; border-radius:12px; padding:13px 18px; font-size:15px; font-weight:600; background:var(--red); color:#fff; }
+  .btn.secondary{ background:var(--card); border:1px solid var(--line); color:var(--ink); }
+  .btn.red{ background:var(--red); color:#fff; }
+  .btn.green{ background:var(--green); color:#fff; }
+  .btn:disabled{ opacity:0.4; cursor:not-allowed; }
+  .btn-block{ width:100%; }
+
+  /* ---------- scan ---------- */
+  .camera-frame{ position:relative; border-radius:14px; overflow:hidden; background:#000; aspect-ratio:4/3; display:flex;align-items:center;justify-content:center; }
+  .camera-frame video{ width:100%; height:100%; object-fit:cover; }
+  .camera-frame .placeholder{ color:#c7c7cc; font-size:13px; text-align:center; padding:20px; }
+  .crop-guide{
+    position:absolute; left:19%; top:10%; width:62%; height:80%;
+    border:2px dashed rgba(255,255,255,0.9); border-radius:8px;
+    box-shadow:0 0 0 2000px rgba(0,0,0,0.35);
+    pointer-events:none;
+  }
+  .cam-hint{
+    position:absolute; top:8px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,0.55); color:#fff; font-size:11px;
+    padding:5px 12px; border-radius:20px; pointer-events:none;
+  }
+  .capture-row{ display:flex; justify-content:center; margin-top:18px; }
+  .shutter{ width:68px;height:68px;border-radius:50%; background:#fff; border:4px solid var(--line); display:flex;align-items:center;justify-content:center; }
+  .shutter::after{ content:'';width:52px;height:52px;border-radius:50%;background:var(--red); }
+  .upload-alt{ text-align:center;margin-top:12px;font-size:13px;color:var(--ink-soft); }
+  .upload-alt label{ color:var(--red); font-weight:600; cursor:pointer; }
+
+  /* ---------- corner crop ---------- */
+  .corner-frame{ position:relative; border-radius:14px; overflow:hidden; background:#000; touch-action:none; user-select:none; }
+  .corner-frame img{ width:100%; display:block; pointer-events:none; -webkit-user-select:none; }
+  .corner-svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .corner-svg polygon{ fill:rgba(0,122,255,0.12); stroke:var(--red); stroke-width:1; vector-effect:non-scaling-stroke; }
+  .corner-handle{
+    position:absolute; width:16px; height:16px; margin-left:-8px; margin-top:-8px;
+    border-radius:50%; background:rgba(0,122,255,0.9); border:1.5px solid #fff;
+    box-shadow:0 1px 3px rgba(0,0,0,0.4); touch-action:none;
+  }
+  .corner-hint{ text-align:center; margin-top:12px; font-size:13px; color:var(--ink-soft); line-height:1.5; }
+
+  .review-card{ background:var(--card); border-radius:14px; box-shadow:var(--shadow); padding:16px; margin-top:4px; }
+  .review-card .cutout-wrap{ display:flex; justify-content:center; padding:8px 0 4px; }
+  .field{ margin-top:14px; }
+  .field label{ display:block; font-size:13px; color:var(--ink-soft); margin-bottom:5px; font-weight:600;}
+  .field select, .field input, .field textarea{
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:11px 12px;
+    font-size:16px; font-family:inherit; background:var(--paper); color:var(--ink);
+  }
+  .field textarea{ resize:vertical; min-height:52px; }
+  .btn-row{ display:flex; gap:10px; margin-top:18px; }
+  .btn-row .btn{ flex:1; }
+  .analyzing{ display:flex;align-items:center;gap:10px; padding:14px 0; color:var(--ink-soft); font-size:13px; }
+  .spinner{ width:16px;height:16px;border-radius:50%; border:2px solid var(--line); border-top-color:var(--red); animation:spin 0.8s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+
+  /* ---------- subtabs (shared: collection / calc) ---------- */
+  .subtabs{ display:flex; gap:2px; margin-bottom:16px; background:var(--line); border-radius:9px; padding:2px; border-bottom:none; }
+  .subtabs button{ flex:1; background:none; border:none; border-radius:7px; padding:8px 4px; font-size:13px; font-weight:600; color:var(--ink); border-bottom:none; }
+  .subtabs button.active{ color:var(--red); background:var(--card); box-shadow:0 1px 2px rgba(0,0,0,0.08); }
+
+  /* ---------- collection / cutout ---------- */
+  .toolbar{ display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .toolbar select, .toolbar input[type=text]{
+    flex:1; min-width:100px; border:1px solid var(--line); border-radius:10px; padding:8px;
+    font-size:12.5px; background:var(--card); color:var(--ink); font-family:inherit;
+  }
+  .toolbar .btn.secondary{ padding:8px 12px; font-size:12.5px; flex:0 0 auto; border-radius:10px; }
+  .toggle-row{ display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .chip{ padding:7px 13px; border-radius:16px; font-size:12px; border:1px solid var(--line); background:var(--card); color:var(--ink-soft); font-weight:500; }
+  .chip.active{ background:var(--ink); border-color:var(--ink); color:#fff; }
+
+  .grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:14px 10px; }
+  .stamp-card{ position:relative; cursor:pointer; padding:2px; }
+
+  /* ---------- stamp frame: 바깥 칸은 항상 정사각(모음 화면 가로폭 기준)으로 크기를 통일하고,
+     안쪽 우표(퍼포레이션 테두리+사진)는 그 칸 안에서 원래 촬영 비율 그대로 가운데 배치 — 여백에 색은 없음 ---------- */
+  .stamp-frame{ position:relative; display:flex; align-items:center; justify-content:center; aspect-ratio:1/1; flex-shrink:0; vertical-align:top; }
+  .stamp-frame.used{ filter: grayscale(0.9); opacity:0.55; }
+  .stamp-inner{ position:relative; }
+  .stamp-frame-bg{
+    position:absolute; inset:0; background:#fff;
+    -webkit-mask-image:url(#stampPerf); mask-image:url(#stampPerf);
+    -webkit-mask-size:100% 100%; mask-size:100% 100%;
+    -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,0.18));
+  }
+  .stamp-photo{
+    position:absolute; left:8%; top:8%; width:84%; height:84%;
+    object-fit:cover; border-radius:2px; display:block;
+  }
+  .grid .stamp-frame{ width:100%; }
+  .qty-badge{
+    position:absolute; bottom:-2px; right:-2px; background:var(--ink); color:#fff;
+    font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:8px; line-height:1.4;
+    box-shadow:0 1px 2px rgba(0,0,0,0.25); white-space:nowrap;
+  }
+  /* ---------- 범용 사진 프레임(엽서 등): 우표와 동일한 방식 — 바깥 칸은 최대너비 기준 정사각으로 자리만 잡고(색 없음),
+     안쪽 사진 카드가 원래 촬영 비율 그대로 그 칸 가운데에 표시된다 — 여백에 색을 칠하지 않아 잘린 것처럼 보이지 않는다. ---------- */
+  .photo-frame{
+    position:relative; display:flex; align-items:center; justify-content:center; aspect-ratio:1/1;
+    width:100%; flex-shrink:0;
+  }
+  .photo-frame-inner{
+    position:relative; border-radius:10px; overflow:hidden; background:var(--card);
+    border:1px solid var(--line); box-shadow:0 2px 6px rgba(0,0,0,0.15);
+  }
+  .photo-frame-img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .photo-frame-empty{
+    display:flex; align-items:center; justify-content:center; width:100%; height:100%;
+    font-size:11px; color:var(--ink-soft); text-align:center; line-height:1.4;
+  }
+  .pc-form-photo-row .photo-frame, .pc-photo-row .photo-frame{ cursor:pointer; }
+  .stamp-card .check{
+    position:absolute; top:-2px; right:2px; width:20px;height:20px;border-radius:50%;
+    background:#fff; border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center; font-size:11px; font-weight:700; color:var(--ink);
+  }
+  .stamp-card.selected .check{ background:var(--red); border-color:var(--red); color:#fff; }
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--ink-soft); }
+  .empty-state svg{ width:52px;height:52px;opacity:0.45;margin-bottom:10px;}
+  .empty-state p{ font-size:13px; line-height:1.6; }
+
+  .selection-bar{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:calc(64px + env(safe-area-inset-bottom)); width:100%; max-width:520px;
+    background:var(--ink); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between;
+    font-size:13px; box-shadow:0 -4px 14px rgba(0,0,0,0.18); z-index:15; border-radius:14px 14px 0 0;
+  }
+  .selection-bar .sum{ font-size:16px; font-weight:700; }
+  .selection-bar .diff-over{ color:#FF9F0A; }
+  .selection-bar .diff-under{ color:#64D2FF; }
+  .selection-bar button{ background:var(--red); color:#fff; border:none; border-radius:8px; padding:7px 12px; font-size:12px; font-weight:600; }
+  .selection-bar-actions{ display:flex; gap:8px; flex:0 0 auto; }
+  .selection-bar-actions button:first-child{ background:rgba(255,255,255,0.18); }
+
+  /* ---------- stamp popup (bottom sheet) ---------- */
+  .stamp-popup-backdrop{
+    position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:50;
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .stamp-popup{
+    background:var(--paper); border-radius:16px 16px 0 0; padding:14px 16px calc(24px + env(safe-area-inset-bottom));
+    width:100%; max-width:520px; box-shadow:0 -4px 20px rgba(0,0,0,0.15);
+    max-height:88vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  }
+  .stamp-popup .sp-top{ display:flex; justify-content:flex-end; margin-bottom:2px; }
+  .stamp-popup .sp-head{ margin-bottom:12px; }
+  .sp-name{ font-weight:700; font-size:16px; margin-bottom:3px; }
+  .sp-cat{ font-size:12.5px; color:var(--ink-soft); display:flex; align-items:center; margin-bottom:3px; }
+  .sp-price{ font-size:13px; color:var(--ink-soft); }
+  .cat-dot{ width:8px;height:8px;border-radius:50%; display:inline-block; margin-right:6px; }
+  .sheet-close{ background:none;border:none;font-size:18px;color:var(--ink-soft); padding:2px 6px; }
+  .tag-row{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .tag-chip{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:4px 10px; font-size:11px; color:var(--ink-soft); }
+  .qty-summary-row{ display:flex; background:var(--card); border:1px solid var(--line); border-radius:12px; margin:2px 0 12px; overflow:hidden; }
+  .qty-summary-item{ flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px 4px; }
+  .qty-summary-item + .qty-summary-item{ border-left:1px solid var(--line); }
+  .qty-summary-num{ font-size:17px; font-weight:700; color:var(--ink); }
+  .qty-summary-label{ font-size:10.5px; color:var(--ink-soft); }
+  .hint{ font-size:12px; color:var(--ink-soft); margin-top:6px; line-height:1.5;}
+  .btn-col{ display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+
+  /* ---------- full-screen photo viewer ---------- */
+  #photoViewerOverlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.94); z-index:200;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #photoViewerOverlay img{ max-width:90%; max-height:86%; object-fit:contain; border-radius:8px; }
+  #photoViewerOverlay .viewer-close{
+    position:fixed; top:calc(16px + env(safe-area-inset-top)); right:16px; background:rgba(255,255,255,0.16); color:#fff; border:none;
+    width:36px;height:36px;border-radius:50%; font-size:16px;
+  }
+
+  /* ---------- calculator ---------- */
+  .calc-card{ background:var(--card); border-radius:14px; box-shadow:var(--shadow); padding:16px; margin-bottom:16px; }
+  .calc-total-row{ display:flex; justify-content:space-between; align-items:baseline; padding:10px 0; border-top:1px solid var(--line); margin-top:10px; }
+  .rate-table{ width:100%; border-collapse:collapse; margin-top:8px; }
+  .rate-table td{ padding:9px 2px; font-size:14px; border-bottom:1px solid var(--line); }
+  .rate-table tr:last-child td{ border-bottom:none; }
+  .rate-table td.num{ text-align:right; font-weight:600; }
+  .calc-total-row .label{ font-size:13px; color:var(--ink-soft); }
+  .calc-total-row .val{ font-size:22px; font-weight:700; }
+  .diff-line{ font-size:12.5px; margin-top:4px; font-weight:600; }
+  .diff-line.over{ color:#FF3B30; }
+  .diff-line.under{ color:var(--teal); }
+  .diff-line.exact{ color:var(--green); }
+  .selected-strip{ display:flex; gap:8px; overflow-x:auto; margin-top:12px; padding:6px 0 4px; }
+  .selected-strip .stamp-frame{ width:38px; }
+  .success-msg{ background:rgba(52,199,89,0.12); color:var(--green); border-radius:10px; padding:10px 12px; font-size:12.5px; margin-top:12px; font-weight:600; }
+
+  .combo-card{ background:var(--card); border-radius:14px; box-shadow:var(--shadow); padding:14px; margin-bottom:12px; border-left:4px solid var(--red); }
+  .combo-card .combo-title{ font-weight:700; font-size:13.5px; margin-bottom:6px; }
+  .combo-card .combo-total{ font-size:18px; font-weight:700; }
+  .combo-stamps{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .combo-stamps .stamp-frame{ width:32px; }
+  .filler-row{ display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; }
+  .filler-row .fpill{ display:flex; align-items:center; gap:6px; background:var(--paper); border-radius:16px; padding:4px 10px 4px 4px; font-size:11.5px; }
+  .filler-row .fpill .stamp-frame{ width:20px; }
+
+  textarea.profile-input{
+    width:100%; min-height:110px; border:1px solid var(--line); border-radius:10px; padding:11px;
+    font-size:14px; font-family:inherit; background:var(--paper); color:var(--ink); resize:vertical;
+  }
+
+  /* ---------- postcards ---------- */
+  .postcard-card{ background:var(--card); border-radius:14px; box-shadow:var(--shadow); padding:14px; margin-bottom:12px; display:flex; gap:12px; }
+  .postcard-card .pc-body{ flex:1; min-width:0; }
+  .pc-media{ flex:0 0 100px; width:100px; display:flex; flex-direction:column; gap:6px; }
+  .pc-photo-row{ display:flex; gap:4px; }
+  .pc-photo-row .pc-photo{ flex:1; min-width:0; border-radius:7px; object-fit:cover; aspect-ratio:3/2; background:var(--paper); cursor:pointer; display:block; }
+  .pc-photo-row .pc-photo-empty{ flex:1; min-width:0; aspect-ratio:3/2; border-radius:7px; background:var(--paper); border:1px dashed var(--line); display:flex; align-items:center; justify-content:center; color:var(--ink-soft); font-size:8.5px; text-align:center; }
+  .pc-media .postcard-thumbs{ margin-top:0; justify-content:flex-end; }
+  .postcard-date{ font-size:11.5px; color:var(--ink-soft); }
+  .postcard-type{ font-weight:700; font-size:14px; margin:2px 0 4px; }
+  .postcard-route{ font-size:12.5px; color:var(--ink); margin-bottom:2px; }
+  .postcard-pcid{ font-size:11px; color:var(--ink-soft); margin-bottom:4px; }
+  .postcard-price-line{ font-size:13px; color:var(--ink); margin-top:2px; font-weight:600; }
+  .postcard-thumbs{ display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .postcard-thumbs .stamp-frame{ width:26px; cursor:pointer; }
+  .postcard-memo{ font-size:12px; color:var(--ink-soft); margin-top:8px; font-style:italic; }
+  .postcard-actions{ display:flex; gap:8px; margin-top:10px; }
+  .postcard-actions button{ background:none; border:none; font-size:11.5px; font-weight:600; color:var(--ink-soft); padding:2px 0; text-decoration:underline; }
+  .postcard-actions button.danger{ color:#FF3B30; }
+
+  /* ---------- postcard form ---------- */
+  .pc-form-photo-row{ display:flex; gap:10px; margin-top:14px; }
+  .pc-form-photo-slot{ position:relative; flex:1; min-width:0; }
+  .pc-form-photo-slot img{ width:100%; border-radius:8px; object-fit:cover; aspect-ratio:3/2; display:block; }
+  .pc-form-photo-slot .pc-form-photo-empty{ width:100%; aspect-ratio:3/2; border-radius:8px; background:var(--paper); border:1px dashed var(--line); display:flex; align-items:center; justify-content:center; color:var(--ink-soft); font-size:10.5px; text-align:center; }
+  .pc-form-photo-slot .pc-slot-label{ position:absolute; top:4px; left:4px; background:rgba(0,0,0,0.55); color:#fff; font-size:10px; padding:2px 6px; border-radius:6px; }
+  .pc-form-photo-actions{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .pc-form-photo-actions .btn{ flex:1; min-width:120px; }
+  .combo-stamp-list{ margin-top:8px; display:flex; flex-direction:column; gap:3px; }
+  .combo-stamp-line{ font-size:11.5px; color:var(--ink); display:flex; align-items:center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div style="flex:1;">
+      <h1>우표첩</h1>
+      <p>내 우표·엽서 컬렉션</p>
+    </div>
+    <button class="account-btn" id="accountBtn" title="계정 · 백업">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    </button>
+  </header>
+
+  <main id="main"></main>
+  <div id="accountOverlay"></div>
+
+  <nav class="tabbar">
+    <button data-tab="scan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M20 8V6a2 2 0 0 0-2-2h-2M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="12" r="3.4"/></svg>
+      스캔
+    </button>
+    <button data-tab="collection">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      모음
+    </button>
+    <button data-tab="calc">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="12" x2="8" y2="12"/><line x1="12" y1="12" x2="12" y2="12"/><line x1="16" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="12" y1="16" x2="12" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+      요금표
+    </button>
+  </nav>
+</div>
+
+<script>
+/* ===================== 구글 로그인 · 드라이브 설정 ===================== */
+// TODO: 아래 클라이언트 ID를 Google Cloud Console에서 발급받은 값으로 교체하세요.
+const GOOGLE_CLIENT_ID = 'YOUR_CLIENT_ID.apps.googleusercontent.com';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email';
+const DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files';
+const DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
+
+/* ===================== 상수 ===================== */
+const BASE_CATEGORIES = ['기념우표','문화재','동식물','인물','풍경','기타'];
+const BASE_COLORS = {
+  '기념우표':'#FF3B30','문화재':'#FF9500','동식물':'#34C759',
+  '인물':'#007AFF','풍경':'#5AC8FA','기타':'#8E8E93'
+};
+const CUSTOM_PALETTE = ['#AF52DE','#5856D6','#FF2D55','#A2845E','#FFCC00','#32ADE6','#00C7BE'];
+
+const MAIL_TYPES = [
+  {id:'domestic_postcard', label:'국내 · 엽서', price:470},
+  {id:'domestic_letter_std', label:'국내 · 서신(규격)', price:500},
+  {id:'domestic_letter_irr', label:'국내 · 서신(규격외)', price:520},
+  {id:'intl_postcard', label:'해외 · 엽서(항공)', price:430},
+  {id:'intl_postcard_surface', label:'해외 · 엽서(선편)', price:310},
+  {id:'intl_letter', label:'해외 · 항공서간', price:480},
+  {id:'custom', label:'기타', price:0},
+];
+
+const GUIDE = {x:0.19, y:0.10, w:0.62, h:0.80}; // 카메라 크롭 가이드(비율)
+
+const SHAPES = ['가로','세로','정사각형'];
+function detectShape(aspect){
+  if(!aspect) return '정사각형';
+  const parts = String(aspect).split('/').map(Number);
+  const w = parts[0], h = parts[1];
+  if(!w || !h) return '정사각형';
+  const r = w/h;
+  if(r > 1.08) return '가로';
+  if(r < 0.92) return '세로';
+  return '정사각형';
+}
+
+/* ===================== 상태 ===================== */
+let state = {
+  tab:'scan',
+  stamps:[],
+  postcards:[],
+  customCategories:[], // [{name,color}]
+  loaded:false,
+
+  // scan
+  scanMode:'stamp', // 'stamp' | 'postcard'
+  cameraOn:false, stream:null, capturedImage:null, suggestion:null, scanError:null,
+  scanFields:null, // {name, tags, country, price, quantity} — 재렌더링(모양·분류 변경 등)에도 입력값이 유지되도록 별도 보관
+  customCatDraft:null, // {context:'scan'|'edit', value:''}
+  cornerStep:false, rawCapturedImage:null, cornerPts:null, draggingCorner:null, capturedAspect:null,
+  cornerTarget:'stamp', // 'stamp' | 'postcard-front' | 'postcard-back' — 코너크롭 결과를 어디로 보낼지
+  scanShape:'정사각형',
+  postcardScanDraft:null, // 엽서 스캔 중 임시 보관: {imageFront, imageFrontAspect, imageBack, imageBackAspect}
+  postcardScanAwaitingBack:false,
+
+  // collection
+  collectionSubTab:'stamps', // 'stamps' | 'postcards'
+  stampSource:'owned', // 'owned' | 'received' — 보유 우표 / 받은 우표 페이지 전환
+  filterCategory:'all',
+  filterShape:'all',
+  tagSearch:'',
+  sortBy:'date',
+  showUsed:false,
+  selectionMode:false,
+  selectedIds:new Set(),
+  selectedCounts:{},
+  selectionContext:null,
+  focusedStampId:null,
+  editingStampId:null,
+  editDraft:null,
+  deleteConfirmId:null,
+
+  // postcard filters
+  pcFilterType:'all', // 'all' | 'sent' | 'received'
+  pcFilterMailType:'all', // 'all' | MAIL_TYPES id
+  pcSearch:'',
+  pcSortBy:'date-desc', // 'date-desc' | 'date-asc'
+
+  // 계정 · 구글 드라이브 백업
+  accountOpen:false,
+  googleAccessToken:null, // 메모리에만 보관 (기기에 저장 안 함)
+  googleEmail:null,
+  driveSyncing:false,
+  driveStatusMsg:null,
+  driveLastBackupAt:null,
+
+  // postcard CRUD
+  postcardFormOpen:false,
+  postcardFormMode:'create', // 'create' | 'edit'
+  postcardFormId:null,
+  postcardDraft:null,
+  postcardDeleteConfirmId:null,
+  focusedPostcardId:null,
+
+  // photo viewer
+  viewerImage:null,
+};
+
+/* ===================== 로컬 저장소 (기기 안에 보관) ===================== */
+const LOCAL_PREFIX = 'woopyocheop_v1:';
+window.storage = {
+  async get(key){
+    const raw = localStorage.getItem(LOCAL_PREFIX+key);
+    return raw==null ? null : { value: raw };
+  },
+  async set(key, value){
+    localStorage.setItem(LOCAL_PREFIX+key, value);
+    return true;
+  },
+  async delete(key){
+    localStorage.removeItem(LOCAL_PREFIX+key);
+    return true;
+  }
+};
+
+/* ===================== 저장소 ===================== */
+async function loadStamps(){
+  try{
+    const idx = await window.storage.get('stamp-index', false);
+    const ids = idx ? JSON.parse(idx.value) : [];
+    const out = [];
+    for(const id of ids){
+      try{
+        const r = await window.storage.get('stamp:'+id, false);
+        if(r) out.push(JSON.parse(r.value));
+      }catch(e){}
+    }
+    out.sort((a,b)=> b.createdAt - a.createdAt);
+    state.stamps = out;
+  }catch(e){ state.stamps = []; }
+}
+
+async function loadPostcards(){
+  try{
+    const idx = await window.storage.get('postcard-index', false);
+    const ids = idx ? JSON.parse(idx.value) : [];
+    const out = [];
+    for(const id of ids){
+      try{
+        const r = await window.storage.get('postcard:'+id, false);
+        if(r) out.push(JSON.parse(r.value));
+      }catch(e){}
+    }
+    out.sort((a,b)=> b.date - a.date);
+    state.postcards = out;
+  }catch(e){ state.postcards = []; }
+}
+
+async function loadCustomCategories(){
+  try{
+    const r = await window.storage.get('custom-categories', false);
+    state.customCategories = r ? JSON.parse(r.value) : [];
+  }catch(e){ state.customCategories = []; }
+}
+async function persistCustomCategories(){
+  await window.storage.set('custom-categories', JSON.stringify(state.customCategories), false).catch(()=>{});
+}
+
+async function loadAccountInfo(){
+  try{
+    const r = await window.storage.get('account-info');
+    if(r){
+      const info = JSON.parse(r.value);
+      state.googleEmail = info.googleEmail || null;
+      state.driveLastBackupAt = info.driveLastBackupAt || null;
+    }
+  }catch(e){}
+}
+async function persistAccountInfo(){
+  await window.storage.set('account-info', JSON.stringify({
+    googleEmail: state.googleEmail, driveLastBackupAt: state.driveLastBackupAt
+  })).catch(()=>{});
+}
+
+async function persistReplaceAllStamps(stamps){
+  const oldIdx = await window.storage.get('stamp-index').catch(()=>null);
+  if(oldIdx){
+    const oldIds = JSON.parse(oldIdx.value);
+    for(const id of oldIds) await window.storage.delete('stamp:'+id).catch(()=>{});
+  }
+  await Promise.all(stamps.map(s=>window.storage.set('stamp:'+s.id, JSON.stringify(s))));
+  await window.storage.set('stamp-index', JSON.stringify(stamps.map(s=>s.id)));
+}
+async function persistReplaceAllPostcards(postcards){
+  const oldIdx = await window.storage.get('postcard-index').catch(()=>null);
+  if(oldIdx){
+    const oldIds = JSON.parse(oldIdx.value);
+    for(const id of oldIds) await window.storage.delete('postcard:'+id).catch(()=>{});
+  }
+  await Promise.all(postcards.map(pc=>window.storage.set('postcard:'+pc.id, JSON.stringify(pc))));
+  await window.storage.set('postcard-index', JSON.stringify(postcards.map(pc=>pc.id)));
+}
+
+async function persistNewStamp(stamp){
+  await window.storage.set('stamp:'+stamp.id, JSON.stringify(stamp), false);
+  const idx = await window.storage.get('stamp-index', false).catch(()=>null);
+  const ids = idx ? JSON.parse(idx.value) : [];
+  ids.unshift(stamp.id);
+  await window.storage.set('stamp-index', JSON.stringify(ids), false);
+}
+async function persistStampUpdate(stamp){
+  await window.storage.set('stamp:'+stamp.id, JSON.stringify(stamp), false);
+}
+async function persistStampDelete(id){
+  await window.storage.delete('stamp:'+id, false).catch(()=>{});
+  const idx = await window.storage.get('stamp-index', false).catch(()=>null);
+  if(idx){
+    const ids = JSON.parse(idx.value).filter(x=>x!==id);
+    await window.storage.set('stamp-index', JSON.stringify(ids), false);
+  }
+}
+async function persistNewPostcard(pc){
+  await window.storage.set('postcard:'+pc.id, JSON.stringify(pc), false);
+  const idx = await window.storage.get('postcard-index', false).catch(()=>null);
+  const ids = idx ? JSON.parse(idx.value) : [];
+  ids.unshift(pc.id);
+  await window.storage.set('postcard-index', JSON.stringify(ids), false);
+}
+async function persistPostcardUpdate(pc){
+  await window.storage.set('postcard:'+pc.id, JSON.stringify(pc), false);
+}
+async function persistPostcardDelete(id){
+  await window.storage.delete('postcard:'+id, false).catch(()=>{});
+  const idx = await window.storage.get('postcard-index', false).catch(()=>null);
+  if(idx){
+    const ids = JSON.parse(idx.value).filter(x=>x!==id);
+    await window.storage.set('postcard-index', JSON.stringify(ids), false);
+  }
+}
+/* ===================== 구글 로그인 ===================== */
+let tokenClient = null;
+function ensureTokenClient(){
+  if(tokenClient) return tokenClient;
+  if(!window.google || !google.accounts || !google.accounts.oauth2) return null;
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: DRIVE_SCOPE,
+    callback: ()=>{}
+  });
+  return tokenClient;
+}
+function googleSignIn(){
+  return new Promise((resolve, reject)=>{
+    const tc = ensureTokenClient();
+    if(!tc){ reject(new Error('구글 로그인을 준비하지 못했어요. 잠시 후 다시 시도해주세요.')); return; }
+    tc.callback = async (resp)=>{
+      if(!resp || resp.error){ reject(new Error((resp && resp.error) || '로그인이 취소됐어요.')); return; }
+      state.googleAccessToken = resp.access_token;
+      try{
+        const info = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers:{ Authorization:'Bearer '+resp.access_token }
+        }).then(r=>r.json());
+        state.googleEmail = info.email || null;
+        await persistAccountInfo();
+      }catch(e){}
+      resolve(resp.access_token);
+    };
+    tc.requestAccessToken({ prompt: state.googleEmail ? '' : 'consent' });
+  });
+}
+function googleSignOut(){
+  if(state.googleAccessToken && window.google && google.accounts){
+    google.accounts.oauth2.revoke(state.googleAccessToken, ()=>{});
+  }
+  state.googleAccessToken = null;
+  state.googleEmail = null;
+  state.driveLastBackupAt = null;
+  state.driveStatusMsg = null;
+  persistAccountInfo();
+  render();
+}
+async function ensureAccessToken(){
+  if(state.googleAccessToken) return state.googleAccessToken;
+  return googleSignIn();
+}
+
+/* ===================== 구글 드라이브 백업 ===================== */
+function cheapHash(str){
+  if(!str) return null;
+  let h = 0;
+  for(let i=0;i<str.length;i+=7){ h = (h*31 + str.charCodeAt(i)) | 0; }
+  return h + ':' + str.length;
+}
+function dataUrlToBlob(dataUrl){
+  const [head, b64] = dataUrl.split(',');
+  const m = /data:(.*?);/.exec(head);
+  const mime = m ? m[1] : 'image/jpeg';
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type: mime});
+}
+async function driveRequest(url, opts, retry){
+  if(retry===undefined) retry = true;
+  const token = await ensureAccessToken();
+  opts = opts || {};
+  opts.headers = Object.assign({}, opts.headers, { Authorization: 'Bearer '+token });
+  const res = await fetch(url, opts);
+  if(res.status===401 && retry){
+    state.googleAccessToken = null;
+    return driveRequest(url, opts, false);
+  }
+  return res;
+}
+async function driveFindAppDataFile(name){
+  const q = encodeURIComponent(`name='${name.replace(/'/g,"\\'")}' and trashed=false`);
+  const res = await driveRequest(`${DRIVE_FILES_URL}?spaces=appDataFolder&q=${q}&fields=files(id,name)`);
+  const data = await res.json();
+  return (data.files && data.files[0]) || null;
+}
+async function driveUploadFile(name, blob, mimeType, existingId){
+  const metadata = existingId ? {name} : {name, parents:['appDataFolder']};
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(metadata)], {type:'application/json'}));
+  form.append('file', blob, name);
+  const url = existingId
+    ? `${DRIVE_UPLOAD_URL}/${existingId}?uploadType=multipart`
+    : `${DRIVE_UPLOAD_URL}?uploadType=multipart`;
+  const res = await driveRequest(url, { method: existingId ? 'PATCH' : 'POST', body: form });
+  const data = await res.json();
+  if(!data.id) throw new Error('드라이브 업로드에 실패했어요.');
+  return data.id;
+}
+async function driveDownloadText(fileId){
+  const res = await driveRequest(`${DRIVE_FILES_URL}/${fileId}?alt=media`);
+  return res.text();
+}
+async function driveDownloadAsDataUrl(fileId){
+  const res = await driveRequest(`${DRIVE_FILES_URL}/${fileId}?alt=media`);
+  const blob = await res.blob();
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=>resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function driveBackup(){
+  if(state.driveSyncing) return;
+  state.driveSyncing = true; state.driveStatusMsg = '백업 준비 중…'; render();
+  try{
+    await ensureAccessToken();
+
+    for(const s of state.stamps){
+      const h = cheapHash(s.image);
+      if(s.image && h!==s.driveImageHash){
+        state.driveStatusMsg = `우표 사진 업로드 중… (${s.name||'이름없음'})`; render();
+        const fileId = await driveUploadFile('stamp_'+s.id+'.jpg', dataUrlToBlob(s.image), 'image/jpeg', s.driveImageFileId);
+        s.driveImageFileId = fileId; s.driveImageHash = h;
+        await persistStampUpdate(s);
+      }
+    }
+    for(const pc of state.postcards){
+      const hf = cheapHash(pc.imageFront);
+      if(pc.imageFront && hf!==pc.driveImageFrontHash){
+        state.driveStatusMsg = '엽서 사진 업로드 중…'; render();
+        const fileId = await driveUploadFile('postcard_'+pc.id+'_front.jpg', dataUrlToBlob(pc.imageFront), 'image/jpeg', pc.driveImageFrontFileId);
+        pc.driveImageFrontFileId = fileId; pc.driveImageFrontHash = hf;
+      }
+      const hb = cheapHash(pc.imageBack);
+      if(pc.imageBack && hb!==pc.driveImageBackHash){
+        state.driveStatusMsg = '엽서 사진 업로드 중…'; render();
+        const fileId = await driveUploadFile('postcard_'+pc.id+'_back.jpg', dataUrlToBlob(pc.imageBack), 'image/jpeg', pc.driveImageBackFileId);
+        pc.driveImageBackFileId = fileId; pc.driveImageBackHash = hb;
+      }
+      await persistPostcardUpdate(pc);
+    }
+
+    state.driveStatusMsg = '목록 저장 중…'; render();
+    const stampsMeta = state.stamps.map(s=>({...s, image: undefined}));
+    const postcardsMeta = state.postcards.map(pc=>({...pc, imageFront: undefined, imageBack: undefined}));
+    const payload = {
+      version: 1, savedAt: Date.now(),
+      stamps: stampsMeta, postcards: postcardsMeta, customCategories: state.customCategories
+    };
+    const existing = await driveFindAppDataFile('backup.json');
+    await driveUploadFile('backup.json', new Blob([JSON.stringify(payload)], {type:'application/json'}), 'application/json', existing && existing.id);
+
+    state.driveLastBackupAt = Date.now();
+    await persistAccountInfo();
+    state.driveStatusMsg = '백업 완료!';
+  }catch(e){
+    state.driveStatusMsg = '백업 실패: ' + (e.message||e);
+  }
+  state.driveSyncing = false;
+  render();
+}
+
+async function driveRestore(){
+  if(state.driveSyncing) return;
+  const ok = confirm('드라이브의 백업으로 복원하면 지금 이 기기에 있는 데이터는 덮어써져요. 계속할까요?');
+  if(!ok) return;
+  state.driveSyncing = true; state.driveStatusMsg = '백업 확인 중…'; render();
+  try{
+    await ensureAccessToken();
+    const existing = await driveFindAppDataFile('backup.json');
+    if(!existing){
+      state.driveStatusMsg = '드라이브에 백업이 없어요.';
+      state.driveSyncing = false; render(); return;
+    }
+    const text = await driveDownloadText(existing.id);
+    const payload = JSON.parse(text);
+    const stamps = payload.stamps || [];
+    const postcards = payload.postcards || [];
+
+    for(let i=0;i<stamps.length;i++){
+      const s = stamps[i];
+      state.driveStatusMsg = `우표 사진 불러오는 중… (${i+1}/${stamps.length})`; render();
+      if(s.driveImageFileId) s.image = await driveDownloadAsDataUrl(s.driveImageFileId);
+    }
+    for(let i=0;i<postcards.length;i++){
+      const pc = postcards[i];
+      state.driveStatusMsg = `엽서 사진 불러오는 중… (${i+1}/${postcards.length})`; render();
+      if(pc.driveImageFrontFileId) pc.imageFront = await driveDownloadAsDataUrl(pc.driveImageFrontFileId);
+      if(pc.driveImageBackFileId) pc.imageBack = await driveDownloadAsDataUrl(pc.driveImageBackFileId);
+    }
+
+    state.driveStatusMsg = '기기에 저장하는 중…'; render();
+    await persistReplaceAllStamps(stamps);
+    await persistReplaceAllPostcards(postcards);
+    await window.storage.set('custom-categories', JSON.stringify(payload.customCategories||[]));
+
+    state.stamps = stamps;
+    state.postcards = postcards;
+    state.customCategories = payload.customCategories || [];
+    state.driveLastBackupAt = payload.savedAt || Date.now();
+    await persistAccountInfo();
+    state.driveStatusMsg = '복원 완료!';
+  }catch(e){
+    state.driveStatusMsg = '복원 실패: ' + (e.message||e);
+  }
+  state.driveSyncing = false;
+  render();
+}
+
+async function claimStamp(s, count){
+  count = Math.max(1, Number(count)||1);
+  s.usedCount = Math.min(s.quantity||1, (s.usedCount||0) + count);
+  await persistStampUpdate(s);
+}
+async function freeStamp(s, count){
+  count = Math.max(1, Number(count)||1);
+  s.usedCount = Math.max(0, (s.usedCount||0) - count);
+  await persistStampUpdate(s);
+}
+
+/* ===================== 유틸 ===================== */
+function fmt(n){ return Number(n||0).toLocaleString('ko-KR'); }
+function uid(p){ return (p||'st')+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,8); }
+function escapeAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+/* 우표 썸네일: 바깥 칸은 항상 정사각(모음 화면 가로폭 기준 최대길이)으로 통일해 크기를 가지런히 맞추고,
+   안쪽 우표(퍼포레이션 테두리+사진)는 실제 촬영 비율 그대로 그 칸 가운데에 표시한다 — 남는 여백엔 색을 칠하지 않는다. */
+function stampFrameHtml(imgSrc, used, styleExtra, extraAttrs, aspect, badge){
+  let innerStyle = 'width:100%;height:100%;';
+  if(aspect){
+    const parts = aspect.split('/').map(Number);
+    const w = parts[0], h = parts[1];
+    if(w && h){
+      innerStyle = (w >= h) ? `width:100%;aspect-ratio:${aspect};` : `height:100%;aspect-ratio:${aspect};`;
+    }
+  }
+  return `<span class="stamp-frame${used?' used':''}" style="${styleExtra||''}" ${extraAttrs||''}>
+    <span class="stamp-inner" style="${innerStyle}">
+      <span class="stamp-frame-bg"></span>
+      <img class="stamp-photo" src="${imgSrc}" alt="">
+    </span>
+    ${badge!=null && badge!=='' ? `<span class="qty-badge">${escapeAttr(badge)}</span>` : ''}
+  </span>`;
+}
+
+/* 범용 사진 프레임(엽서 등): 우표와 같은 방식으로 최대너비 기준 정사각 칸 안에 원본 비율을 그대로 유지해서 보여준다(퍼포레이션 장식 없음).
+   비율(aspect)을 아직 모르는 사진(예: 이 기능 이전에 저장된 엽서)은 이미지 자체의 실제 비율대로 칸 안에서 축소 표시해 잘리지 않게 한다. */
+function photoFrameHtml(imgSrc, aspect, badge, extraAttrs){
+  let innerStyle = null, imgStyle = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;';
+  if(aspect){
+    const parts = aspect.split('/').map(Number);
+    const w = parts[0], h = parts[1];
+    if(w && h){
+      innerStyle = (w >= h) ? `width:100%;aspect-ratio:${aspect};` : `height:100%;aspect-ratio:${aspect};`;
+    }
+  }
+  if(!innerStyle){
+    // 비율을 아직 몰라서 정확히 맞출 수 없는 경우엔 최소한 잘리지는 않도록 칸 안에 여백을 두고 전체가 보이게 표시한다(잠시 후 비율이 채워지면 우표처럼 꽉 차게 바뀜).
+    innerStyle = 'width:100%;height:100%;';
+    imgStyle = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;';
+  }
+  return `<span class="photo-frame" ${extraAttrs||''}>
+    <span class="photo-frame-inner" style="${innerStyle}">
+      ${imgSrc ? `<img class="photo-frame-img" src="${imgSrc}" alt="" style="${imgStyle}">` : `<span class="photo-frame-empty">사진<br>없음</span>`}
+    </span>
+    ${badge!=null && badge!=='' ? `<span class="qty-badge">${escapeAttr(badge)}</span>` : ''}
+  </span>`;
+}
+function computeAspect(dataUrl, cb){
+  if(!dataUrl){ cb(null); return; }
+  const img = new Image();
+  img.onload = ()=>{ cb(img.naturalWidth+'/'+img.naturalHeight); };
+  img.onerror = ()=>{ cb(null); };
+  img.src = dataUrl;
+}
+/* 이 기능(엽서 사진 비율 유지) 이전에 저장된 엽서는 비율 정보가 없으므로, 불러온 뒤 한 번 계산해서 채워 넣는다 — 그래야 우표처럼 잘리지 않고 표시된다. */
+function backfillPostcardAspects(){
+  const pending = [];
+  state.postcards.forEach(pc=>{
+    if(pc.imageFront && !pc.imageFrontAspect) pending.push({pc, key:'imageFrontAspect', src:pc.imageFront});
+    if(pc.imageBack && !pc.imageBackAspect) pending.push({pc, key:'imageBackAspect', src:pc.imageBack});
+  });
+  if(pending.length===0) return;
+  let remaining = pending.length;
+  let changed = false;
+  pending.forEach(item=>{
+    computeAspect(item.src, (asp)=>{
+      if(asp){
+        item.pc[item.key] = asp;
+        changed = true;
+        persistPostcardUpdate(item.pc).catch(()=>{});
+      }
+      remaining--;
+      if(remaining===0 && changed) render();
+    });
+  });
+}
+
+function openViewer(url){ if(!url) return; state.viewerImage = url; renderViewer(); }
+function closeViewer(){ state.viewerImage = null; renderViewer(); }
+function renderViewer(){
+  let el = document.getElementById('photoViewerOverlay');
+  if(!state.viewerImage){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'photoViewerOverlay';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<button class="viewer-close" id="viewerCloseBtn">✕</button><img src="${state.viewerImage}" alt="">`;
+  el.onclick = (e)=>{ if(e.target===el) closeViewer(); };
+  document.getElementById('viewerCloseBtn').onclick = closeViewer;
+}
+
+function allCategoryNames(){ return BASE_CATEGORIES.concat(state.customCategories.map(c=>c.name)); }
+function catColor(name){
+  if(BASE_COLORS[name]) return BASE_COLORS[name];
+  const c = state.customCategories.find(c=>c.name===name);
+  return c ? c.color : '#8E8E93';
+}
+function categoryOptionsHtml(selected, includeAdd){
+  let html = allCategoryNames().map(c=>`<option value="${escapeAttr(c)}" ${c===selected?'selected':''}>${escapeAttr(c)}</option>`).join('');
+  if(includeAdd) html += `<option value="__custom__">+ 직접 추가</option>`;
+  return html;
+}
+function customCatInputHtml(){
+  return `
+    <div class="field">
+      <label>새 분류 이름</label>
+      <div style="display:flex;gap:8px;">
+        <input id="customCatInput" type="text" value="${escapeAttr(state.customCatDraft.value)}" placeholder="예: 우주">
+        <button class="btn secondary" id="addCustomCat" style="padding:9px 14px;white-space:nowrap;">추가</button>
+      </div>
+    </div>
+  `;
+}
+
+function selectedTotal(){
+  let t=0;
+  state.selectedIds.forEach(id=>{
+    const s = stampById(id);
+    const cnt = state.selectedCounts[id]||0;
+    if(s && cnt>0) t += (Number(s.price)||0)*cnt;
+  });
+  return t;
+}
+function selectedUnitCount(){
+  let t=0;
+  state.selectedIds.forEach(id=>{ t += state.selectedCounts[id]||0; });
+  return t;
+}
+function maxSelectableFor(s){
+  if(s.source==='received') return 0; // 받은 우표는 요금 계산/엽서 붙이기에 쓰지 않음
+  let base = remainingOf(s);
+  if(state.selectionContext==='postcard-form' && state.postcardDraft){
+    base += (state.postcardDraft.stampIds||[]).filter(id=>id===s.id).length;
+  }
+  return base;
+}
+function stampById(id){ return state.stamps.find(s=>s.id===id); }
+function remainingOf(s){ return Math.max(0, (s.quantity||1) - (s.usedCount||0)); }
+function groupStampIds(ids){
+  const counts = {}, order = [];
+  (ids||[]).forEach(id=>{ if(!(id in counts)){ counts[id]=0; order.push(id); } counts[id]++; });
+  return order.map(id=>({ stamp: stampById(id), count: counts[id] })).filter(g=>g.stamp);
+}
+
+/* ===================== 우표 컷아웃 마스크(SVG) ===================== */
+function injectMaskDefs(){
+  const rx = 0.045, ry = 0.045 * (GUIDE.w/GUIDE.h);
+  let holes = '';
+  const nTop=7, nSide=9;
+  for(let i=0;i<nTop;i++){
+    const cx = (i+0.5)/nTop;
+    holes += `<ellipse cx="${cx}" cy="0" rx="${rx}" ry="${ry}" fill="black"/>`;
+    holes += `<ellipse cx="${cx}" cy="1" rx="${rx}" ry="${ry}" fill="black"/>`;
+  }
+  for(let i=0;i<nSide;i++){
+    const cy = (i+0.5)/nSide;
+    holes += `<ellipse cx="0" cy="${cy}" rx="${rx}" ry="${ry}" fill="black"/>`;
+    holes += `<ellipse cx="1" cy="${cy}" rx="${rx}" ry="${ry}" fill="black"/>`;
+  }
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<svg width="0" height="0" style="position:absolute;overflow:hidden;">
+    <defs>
+      <mask id="stampPerf" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox">
+        <rect x="0" y="0" width="1" height="1" fill="white"/>
+        ${holes}
+      </mask>
+    </defs>
+  </svg>`;
+  document.body.appendChild(wrap.firstElementChild);
+}
+
+/* ===================== 렌더 루트 ===================== */
+function render(){
+  document.querySelectorAll('.tabbar button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.tab===state.tab);
+  });
+  const main = document.getElementById('main');
+  if(!state.loaded){
+    main.innerHTML = '<div class="empty-state"><p>불러오는 중…</p></div>';
+    return;
+  }
+
+  // 입력 중이던 텍스트 입력창의 포커스/커서 위치를 재렌더링 후에도 유지
+  const activeEl = document.activeElement;
+  let focusRestore = null;
+  if(activeEl && activeEl.id && (activeEl.tagName==='INPUT' || activeEl.tagName==='TEXTAREA') && main.contains(activeEl)){
+    focusRestore = { id: activeEl.id, start: activeEl.selectionStart, end: activeEl.selectionEnd };
+  }
+
+  if(state.cornerStep) main.innerHTML = renderCornerStep();
+  else if(state.tab==='scan') main.innerHTML = renderScan();
+  else if(state.tab==='collection') main.innerHTML = renderCollectionRoot();
+  else main.innerHTML = renderCalc();
+
+  attachHandlers();
+
+  const accountOverlay = document.getElementById('accountOverlay');
+  if(accountOverlay) accountOverlay.innerHTML = state.accountOpen ? renderAccountPanel() : '';
+  attachAccountHandlers();
+
+  if(focusRestore){
+    const el = document.getElementById(focusRestore.id);
+    if(el && (el.tagName==='INPUT' || el.tagName==='TEXTAREA')){
+      el.focus();
+      try{ el.setSelectionRange(focusRestore.start, focusRestore.end); }catch(e){}
+    }
+  }
+
+  if(state.tab==='scan' && state.cameraOn && !state.capturedImage){
+    const v = document.getElementById('cameraVideo');
+    if(v && state.stream) v.srcObject = state.stream;
+  }
+}
+
+/* ===================== 스캔 탭 ===================== */
+function scanModeTabsHtml(){
+  return `
+    <div class="subtabs" style="margin-bottom:14px;">
+      <button data-scanmode="stamp" class="${state.scanMode!=='postcard'?'active':''}">우표 스캔</button>
+      <button data-scanmode="postcard" class="${state.scanMode==='postcard'?'active':''}">엽서 스캔</button>
+    </div>
+  `;
+}
+function renderScan(){
+  if(state.cornerStep){
+    return renderCornerStep();
+  }
+  if(state.capturedImage){
+    const s = state.suggestion;
+    const f = state.scanFields || {name:'', tags:'', country:'', price:0, quantity:1};
+    const cat = state.customCatDraft && state.customCatDraft.context==='scan' ? null : (s ? s.category : BASE_CATEGORIES[0]);
+    return `
+      <div class="eyebrow">캡처한 우표</div>
+      <h2 class="section-title">확인 후 저장</h2>
+      <div class="review-card">
+        <div class="cutout-wrap">${stampFrameHtml(state.capturedImage, false, 'width:52%;', '', state.capturedAspect)}</div>
+        <div class="field">
+          <label>분류</label>
+          <select id="editCategory">${categoryOptionsHtml(cat, true)}</select>
+        </div>
+        ${state.customCatDraft && state.customCatDraft.context==='scan' ? customCatInputHtml() : ''}
+        <div class="field">
+          <label>모양</label>
+          <div class="toggle-row">${SHAPES.map(sh=>`<button class="chip ${state.scanShape===sh?'active':''}" data-shape="${sh}">${sh}</button>`).join('')}</div>
+        </div>
+        <div class="field">
+          <label>이름</label>
+          <input id="editName" type="text" value="${escapeAttr(f.name)}" placeholder="예: 훈민정음 반포 기념"/>
+        </div>
+        <div class="field">
+          <label>태그 (쉼표로 구분)</label>
+          <input id="editTags" type="text" value="${escapeAttr(f.tags)}" placeholder="예: 해외, 문화, 파랑"/>
+        </div>
+        <div class="field">
+          <label>발행국가</label>
+          <input id="editCountry" type="text" value="${escapeAttr(f.country)}" placeholder="예: 대한민국"/>
+        </div>
+        <div class="field">
+          <label>가격 (원)</label>
+          <input id="editPrice" type="number" min="0" step="10" value="${f.price}" placeholder="0"/>
+        </div>
+        <div class="field">
+          <label>수량 (같은 우표를 여러 장 등록)</label>
+          <input id="editQuantity" type="number" min="1" max="99" step="1" value="${f.quantity}"/>
+        </div>
+        <div class="btn-row">
+          <button class="btn secondary" id="cancelCapture">다시 찍기</button>
+          <button class="btn red" id="saveCapture">저장</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if(state.scanMode==='postcard' && state.postcardScanAwaitingBack){
+    return renderPostcardBackPrompt();
+  }
+
+  if(state.scanMode==='postcard'){
+    return scanModeTabsHtml() + `
+      <div class="eyebrow">엽서 스캔</div>
+      <h2 class="section-title">엽서 전체가 보이도록 찍어주세요</h2>
+      <div class="camera-frame" id="cameraFrameBox">
+        ${state.cameraOn
+          ? `<video id="cameraVideo" autoplay playsinline muted></video><div class="cam-hint">엽서 전체가 보이게 촬영하세요</div>`
+          : `<div class="placeholder">${state.scanError ? state.scanError : '카메라를 켜면 엽서를 촬영할 수 있어요'}</div>`
+        }
+      </div>
+      <div class="capture-row">
+        ${state.cameraOn
+          ? `<div class="shutter" id="shutterBtn"></div>`
+          : `<button class="btn red" id="startCameraBtn">카메라 켜기</button>`
+        }
+      </div>
+      <div class="upload-alt">
+        또는 <label for="fileUpload">사진 파일 올리기</label>
+        <input type="file" id="fileUpload" accept="image/*" capture="environment" style="display:none;">
+      </div>
+      <div class="hint" style="margin-top:10px;">사진을 찍으면 우표처럼 네 꼭짓점을 맞춘 뒤, 뒷면도 이어서 찍을 수 있어요. 붙인 우표·보낸/받은 구분은 다음 화면에서 채울 수 있어요.</div>
+    `;
+  }
+
+  return scanModeTabsHtml() + `
+    <div class="eyebrow">우표 스캔</div>
+    <h2 class="section-title">가이드 안에 우표를 맞춰주세요</h2>
+    <div class="camera-frame" id="cameraFrameBox">
+      ${state.cameraOn
+        ? `<video id="cameraVideo" autoplay playsinline muted></video><div class="crop-guide"></div><div class="cam-hint">사각형 안에 우표를 맞추고 촬영하세요</div>`
+        : `<div class="placeholder">${state.scanError ? state.scanError : '카메라를 켜면 실시간으로 우표를 스캔할 수 있어요'}</div>`
+      }
+    </div>
+    <div class="capture-row">
+      ${state.cameraOn
+        ? `<div class="shutter" id="shutterBtn"></div>`
+        : `<button class="btn red" id="startCameraBtn">카메라 켜기</button>`
+      }
+    </div>
+    <div class="upload-alt">
+      또는 <label for="fileUpload">사진 파일 올리기</label>
+      <input type="file" id="fileUpload" accept="image/*" capture="environment" style="display:none;">
+    </div>
+  `;
+}
+
+function renderPostcardBackPrompt(){
+  const d = state.postcardScanDraft || {};
+  return `
+    <div class="eyebrow">엽서 스캔</div>
+    <h2 class="section-title">뒷면도 찍을까요?</h2>
+    <div class="review-card">
+      <div class="cutout-wrap">${photoFrameHtml(d.imageFront, d.imageFrontAspect, null, 'style="width:52%;margin:0 auto;display:block;"')}</div>
+      <div class="hint" style="text-align:center;margin-top:10px;">앞면 촬영을 완료했어요. 뒷면도 찍으면 두 면 모두 등록돼요.</div>
+    </div>
+    <div class="camera-frame" id="cameraFrameBox">
+      ${state.cameraOn
+        ? `<video id="cameraVideo" autoplay playsinline muted></video><div class="cam-hint">뒷면이 보이게 촬영하세요</div>`
+        : `<div class="placeholder">${state.scanError ? state.scanError : '카메라를 켜면 뒷면을 촬영할 수 있어요'}</div>`
+      }
+    </div>
+    <div class="capture-row">
+      ${state.cameraOn
+        ? `<div class="shutter" id="shutterBtn"></div>`
+        : `<button class="btn red" id="startCameraBtn">카메라 켜기</button>`
+      }
+    </div>
+    <div class="upload-alt">
+      또는 <label for="fileUpload">사진 파일 올리기</label>
+      <input type="file" id="fileUpload" accept="image/*" capture="environment" style="display:none;">
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary btn-block" id="skipPostcardBack">뒷면 없이 등록하기</button>
+    </div>
+  `;
+}
+
+function renderCornerStep(){
+  const pts = state.cornerPts || [];
+  const poly = pts.map(p=>`${(p.x*100).toFixed(2)},${(p.y*100).toFixed(2)}`).join(' ');
+  const label = (state.cornerTarget==='postcard-front' || state.cornerTarget==='postcard-form-front') ? '엽서 앞면'
+    : (state.cornerTarget==='postcard-back' || state.cornerTarget==='postcard-form-back') ? '엽서 뒷면'
+    : state.cornerTarget==='received-stamp' ? '받은 우표' : '우표';
+  return `
+    <div class="eyebrow">모서리 맞추기</div>
+    <h2 class="section-title">${label}의 네 꼭짓점을 맞춰주세요</h2>
+    <div class="corner-frame" id="cornerFrame">
+      <img id="cornerImg" src="${state.rawCapturedImage}" alt="">
+      <svg class="corner-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polygon id="cornerPoly" points="${poly}"></polygon>
+      </svg>
+      ${pts.map((p,i)=>`<div class="corner-handle" data-idx="${i}" style="left:${(p.x*100).toFixed(2)}%; top:${(p.y*100).toFixed(2)}%;"></div>`).join('')}
+    </div>
+    <div class="corner-hint">점을 드래그해서 ${label}의 네 꼭짓점에 맞춰주세요.</div>
+    <div class="btn-row">
+      <button class="btn secondary" id="cancelCorner">다시 찍기</button>
+      <button class="btn red" id="confirmCorner">잘라내기</button>
+    </div>
+  `;
+}
+
+async function startCamera(){
+  state.scanError = null;
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
+    state.stream = stream;
+    state.cameraOn = true;
+    render();
+  }catch(e){
+    state.scanError = '카메라에 접근할 수 없어요. (아이폰 사파리는 https로 열린 페이지에서만 실시간 카메라를 허용해요 — 아래 "사진 파일 올리기"를 이용해주세요)';
+    state.cameraOn = false;
+    render();
+  }
+}
+function stopCamera(){
+  if(state.stream){ state.stream.getTracks().forEach(t=>t.stop()); state.stream = null; }
+  state.cameraOn = false;
+}
+
+function captureRawFrame(video){
+  const maxDim = 1000;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const scale = Math.min(1, maxDim/Math.max(vw,vh));
+  const outW = Math.round(vw*scale), outH = Math.round(vh*scale);
+  const canvas = document.createElement('canvas');
+  canvas.width=outW; canvas.height=outH;
+  canvas.getContext('2d').drawImage(video, 0,0,outW,outH);
+  return canvas.toDataURL('image/jpeg', 0.88);
+}
+
+function readRawImage(file, maxDim, cb){
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxDim/Math.max(img.width,img.height));
+      const outW = Math.round(img.width*scale), outH = Math.round(img.height*scale);
+      const canvas = document.createElement('canvas');
+      canvas.width=outW; canvas.height=outH;
+      canvas.getContext('2d').drawImage(img, 0,0,outW,outH);
+      cb(canvas.toDataURL('image/jpeg', 0.88));
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function startCornerStep(dataUrl, target){
+  state.rawCapturedImage = dataUrl;
+  state.cornerStep = true;
+  state.cornerTarget = target || 'stamp';
+  state.cornerPts = [
+    {x:GUIDE.x, y:GUIDE.y},
+    {x:GUIDE.x+GUIDE.w, y:GUIDE.y},
+    {x:GUIDE.x+GUIDE.w, y:GUIDE.y+GUIDE.h},
+    {x:GUIDE.x, y:GUIDE.y+GUIDE.h},
+  ];
+  render();
+}
+
+function captureFrame(){
+  const video = document.getElementById('cameraVideo');
+  if(!video) return;
+  const dataUrl = captureRawFrame(video);
+  stopCamera();
+  if(state.scanMode==='postcard') startCornerStep(dataUrl, state.postcardScanAwaitingBack ? 'postcard-back' : 'postcard-front');
+  else startCornerStep(dataUrl);
+}
+
+function handleFileUpload(file){
+  readRawImage(file, 1000, (dataUrl)=>{
+    if(state.scanMode==='postcard') startCornerStep(dataUrl, state.postcardScanAwaitingBack ? 'postcard-back' : 'postcard-front');
+    else startCornerStep(dataUrl);
+  });
+}
+
+function finalizePostcardScan(){
+  const d = state.postcardScanDraft || {};
+  state.postcardFormOpen = true;
+  state.postcardFormMode = 'create';
+  state.postcardFormId = null;
+  state.postcardDraft = blankPostcardDraft();
+  state.postcardDraft.imageFront = d.imageFront || null;
+  state.postcardDraft.imageFrontAspect = d.imageFrontAspect || null;
+  state.postcardDraft.imageBack = d.imageBack || null;
+  state.postcardDraft.imageBackAspect = d.imageBackAspect || null;
+  state.postcardScanDraft = null;
+  state.postcardScanAwaitingBack = false;
+  state.tab = 'collection';
+  state.collectionSubTab = 'postcards';
+  render();
+}
+
+/* ---------- 네 꼭짓점 보정(메시 워프) — 사진 내용은 그대로, 사각형만 반듯하게 ---------- */
+function drawWarpTriangle(ctx, img, src, dst){
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(dst[0].x, dst[0].y);
+  ctx.lineTo(dst[1].x, dst[1].y);
+  ctx.lineTo(dst[2].x, dst[2].y);
+  ctx.closePath();
+  ctx.clip();
+  const [s0,s1,s2] = src, [d0,d1,d2] = dst;
+  const denom = s0.x*(s1.y-s2.y) + s1.x*(s2.y-s0.y) + s2.x*(s0.y-s1.y);
+  if(Math.abs(denom) > 1e-6){
+    const a = (d0.x*(s1.y-s2.y) + d1.x*(s2.y-s0.y) + d2.x*(s0.y-s1.y)) / denom;
+    const b = (d0.y*(s1.y-s2.y) + d1.y*(s2.y-s0.y) + d2.y*(s0.y-s1.y)) / denom;
+    const c = (d0.x*(s2.x-s1.x) + d1.x*(s0.x-s2.x) + d2.x*(s1.x-s0.x)) / denom;
+    const d = (d0.y*(s2.x-s1.x) + d1.y*(s0.x-s2.x) + d2.y*(s1.x-s0.x)) / denom;
+    const e = (d0.x*(s1.x*s2.y-s2.x*s1.y) + d1.x*(s2.x*s0.y-s0.x*s2.y) + d2.x*(s0.x*s1.y-s1.x*s0.y)) / denom;
+    const f = (d0.y*(s1.x*s2.y-s2.x*s1.y) + d1.y*(s2.x*s0.y-s0.x*s2.y) + d2.y*(s0.x*s1.y-s1.x*s0.y)) / denom;
+    ctx.transform(a,b,c,d,e,f);
+    ctx.drawImage(img, 0, 0);
+  }
+  ctx.restore();
+}
+
+function meshWarp(img, quad, outW, outH, N){
+  const canvas = document.createElement('canvas');
+  canvas.width = outW; canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  const [p0,p1,p2,p3] = quad; // TL, TR, BR, BL
+  function srcPoint(u,v){
+    const topX = p0.x + (p1.x-p0.x)*u, topY = p0.y + (p1.y-p0.y)*u;
+    const botX = p3.x + (p2.x-p3.x)*u, botY = p3.y + (p2.y-p3.y)*u;
+    return { x: topX + (botX-topX)*v, y: topY + (botY-topY)*v };
+  }
+  for(let j=0;j<N;j++){
+    for(let i=0;i<N;i++){
+      const u0=i/N, u1=(i+1)/N, v0=j/N, v1=(j+1)/N;
+      const s00=srcPoint(u0,v0), s10=srcPoint(u1,v0), s11=srcPoint(u1,v1), s01=srcPoint(u0,v1);
+      const d00={x:u0*outW,y:v0*outH}, d10={x:u1*outW,y:v0*outH}, d11={x:u1*outW,y:v1*outH}, d01={x:u0*outW,y:v1*outH};
+      drawWarpTriangle(ctx, img, [s00,s10,s11], [d00,d10,d11]);
+      drawWarpTriangle(ctx, img, [s00,s11,s01], [d00,d11,d01]);
+    }
+  }
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
+
+function confirmCorner(){
+  const img = new Image();
+  img.onload = () => {
+    const quad = state.cornerPts.map(p=>({ x:p.x*img.naturalWidth, y:p.y*img.naturalHeight }));
+    const [p0,p1,p2,p3] = quad; // TL,TR,BR,BL
+    const dist = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+    // 사용자가 잡은 네 꼭짓점의 실제 가로/세로 비율을 잰다 — 가로로 길면 가로로, 세로로 길면 세로로 저장(찌그러뜨리지 않음)
+    const wAvg = (dist(p0,p1) + dist(p3,p2)) / 2;
+    const hAvg = (dist(p0,p3) + dist(p1,p2)) / 2;
+    const maxDim = 420, minDim = 40;
+    let outW, outH;
+    if(wAvg >= hAvg){
+      outW = maxDim;
+      outH = Math.max(minDim, Math.round(maxDim * (hAvg / Math.max(wAvg,1))));
+    } else {
+      outH = maxDim;
+      outW = Math.max(minDim, Math.round(maxDim * (wAvg / Math.max(hAvg,1))));
+    }
+    const dataUrl = meshWarp(img, quad, outW, outH, 10);
+    const aspect = outW + '/' + outH;
+
+    if(state.cornerTarget==='postcard-front'){
+      state.postcardScanDraft = state.postcardScanDraft || {};
+      state.postcardScanDraft.imageFront = dataUrl;
+      state.postcardScanDraft.imageFrontAspect = aspect;
+      state.postcardScanAwaitingBack = true;
+      state.cornerStep = false;
+      state.rawCapturedImage = null;
+      state.cornerPts = null;
+      render();
+      return;
+    }
+    if(state.cornerTarget==='postcard-back'){
+      state.postcardScanDraft = state.postcardScanDraft || {};
+      state.postcardScanDraft.imageBack = dataUrl;
+      state.postcardScanDraft.imageBackAspect = aspect;
+      state.cornerStep = false;
+      state.rawCapturedImage = null;
+      state.cornerPts = null;
+      finalizePostcardScan();
+      return;
+    }
+    if(state.cornerTarget==='received-stamp'){
+      state.cornerStep = false;
+      state.rawCapturedImage = null;
+      state.cornerPts = null;
+      addReceivedStamp(dataUrl, aspect);
+      return;
+    }
+    if(state.cornerTarget==='postcard-form-front'){
+      if(state.postcardDraft){
+        state.postcardDraft.imageFront = dataUrl;
+        state.postcardDraft.imageFrontAspect = aspect;
+      }
+      state.cornerStep = false;
+      state.rawCapturedImage = null;
+      state.cornerPts = null;
+      render();
+      return;
+    }
+    if(state.cornerTarget==='postcard-form-back'){
+      if(state.postcardDraft){
+        state.postcardDraft.imageBack = dataUrl;
+        state.postcardDraft.imageBackAspect = aspect;
+      }
+      state.cornerStep = false;
+      state.rawCapturedImage = null;
+      state.cornerPts = null;
+      render();
+      return;
+    }
+    if(state.cornerTarget==='edit-stamp'){
+      const es = stampById(state.editingStampId);
+      state.cornerStep = false;
+      state.rawCapturedImage = null;
+      state.cornerPts = null;
+      if(es){
+        es.image = dataUrl;
+        es.aspect = aspect;
+        const newShape = detectShape(aspect);
+        es.shape = newShape;
+        if(state.editDraft) state.editDraft.shape = newShape;
+        persistStampUpdate(es);
+      }
+      render();
+      return;
+    }
+
+    state.capturedImage = dataUrl;
+    state.capturedAspect = aspect;
+    state.scanShape = detectShape(state.capturedAspect);
+    state.suggestion = {category:BASE_CATEGORIES[0], description:'', country:''};
+    state.scanFields = {name:'', tags:'', country:'', price:0, quantity:1};
+    state.cornerStep = false;
+    state.rawCapturedImage = null;
+    state.cornerPts = null;
+    render();
+  };
+  img.src = state.rawCapturedImage;
+}
+
+function cancelCorner(){
+  state.cornerStep = false;
+  state.rawCapturedImage = null;
+  state.cornerPts = null;
+  render();
+}
+
+function beginCornerDrag(idx, evt){
+  evt.preventDefault();
+  state.draggingCorner = idx;
+  const frame = document.getElementById('cornerFrame');
+  function move(ev){
+    const rect = frame.getBoundingClientRect();
+    const point = ev.touches ? ev.touches[0] : ev;
+    let x = (point.clientX - rect.left) / rect.width;
+    let y = (point.clientY - rect.top) / rect.height;
+    x = Math.max(0, Math.min(1, x));
+    y = Math.max(0, Math.min(1, y));
+    state.cornerPts[idx] = {x,y};
+    const handle = frame.querySelector(`.corner-handle[data-idx="${idx}"]`);
+    if(handle){ handle.style.left = (x*100)+'%'; handle.style.top = (y*100)+'%'; }
+    const poly = document.getElementById('cornerPoly');
+    if(poly) poly.setAttribute('points', state.cornerPts.map(p=>`${(p.x*100).toFixed(2)},${(p.y*100).toFixed(2)}`).join(' '));
+  }
+  function up(){
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('touchmove', move);
+    window.removeEventListener('touchend', up);
+    state.draggingCorner = null;
+  }
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('touchmove', move, {passive:false});
+  window.addEventListener('touchend', up);
+}
+
+async function persistNewStampsBatch(stamps){
+  await Promise.all(stamps.map(s=>window.storage.set('stamp:'+s.id, JSON.stringify(s), false)));
+  const idx = await window.storage.get('stamp-index', false).catch(()=>null);
+  const ids = idx ? JSON.parse(idx.value) : [];
+  const newIds = stamps.map(s=>s.id);
+  await window.storage.set('stamp-index', JSON.stringify(newIds.concat(ids)), false);
+}
+
+async function saveCapturedStamp(){
+  const category = document.getElementById('editCategory').value;
+  if(category==='__custom__') return; // 추가 먼저 눌러야 함
+  const name = document.getElementById('editName').value.trim();
+  const tagsRaw = document.getElementById('editTags').value;
+  const tags = tagsRaw.split(',').map(t=>t.trim()).filter(Boolean);
+  const country = document.getElementById('editCountry').value.trim();
+  const price = Number(document.getElementById('editPrice').value)||0;
+  const quantity = Math.max(1, Math.min(99, Number(document.getElementById('editQuantity').value)||1));
+  const now = Date.now();
+  // 같은 우표를 여러 장 등록해도 항목을 여러 개 만들지 않고, 수량(quantity)을 가진 우표 한 장으로 관리
+  const newStamp = {
+    id:uid('st'), image:state.capturedImage, aspect:state.capturedAspect||null,
+    shape:state.scanShape||detectShape(state.capturedAspect),
+    category, name, tags, country, price,
+    quantity, usedCount:0, source:'owned',
+    createdAt: now
+  };
+  state.stamps = [newStamp].concat(state.stamps);
+  await persistNewStampsBatch([newStamp]);
+  state.capturedImage = null;
+  state.capturedAspect = null;
+  state.scanShape = '정사각형';
+  state.suggestion = null;
+  state.scanError = null;
+  state.customCatDraft = null;
+  render();
+}
+
+/* 받은 엽서에 붙어 온 우표를 사진 찍어 바로 '받은 우표' 레코드로 추가한다 — AI 분류나 입력 폼 없이 빠르게 추가하고,
+   나중에 우표 상세보기에서 이름·분류 등을 수정할 수 있다. 우편 요금 계산에는 쓰이지 않는다(source:'received'). */
+async function addReceivedStamp(dataUrl, aspect){
+  const newStamp = {
+    id:uid('st'), image:dataUrl, aspect:aspect||null,
+    shape:detectShape(aspect),
+    category:'기타', name:'', tags:[], country:'', price:0,
+    quantity:1, usedCount:0, source:'received',
+    createdAt: Date.now()
+  };
+  state.stamps = [newStamp].concat(state.stamps);
+  await persistNewStampsBatch([newStamp]);
+  if(state.postcardDraft){
+    state.postcardDraft.receivedStampIds = (state.postcardDraft.receivedStampIds||[]).concat(newStamp.id);
+  }
+  render();
+}
+
+/* ===================== 컬렉션 루트 ===================== */
+function renderCollectionRoot(){
+  const title = state.collectionSubTab==='stamps'
+    ? (state.stampSource==='received'
+        ? `받은 우표 · ${state.stamps.filter(s=>s.source==='received').length}장`
+        : `모은 우표 · ${state.stamps.filter(s=>s.source!=='received').reduce((t,s)=>t+remainingOf(s),0)}장 보유`)
+    : `엽서 · ${state.postcards.length}건`;
+  return `
+    <div class="eyebrow">컬렉션</div>
+    <h2 class="section-title">${title}</h2>
+    <div class="subtabs">
+      <button data-collectiontab="stamps" class="${state.collectionSubTab==='stamps'?'active':''}">우표</button>
+      <button data-collectiontab="postcards" class="${state.collectionSubTab==='postcards'?'active':''}">엽서</button>
+    </div>
+    ${state.collectionSubTab==='stamps' ? renderStampsView() : renderPostcardsView()}
+  `;
+}
+
+function visibleStamps(){
+  let list = state.stamps.slice();
+  if(state.stampSource==='received'){
+    list = list.filter(s=>s.source==='received');
+  } else {
+    list = list.filter(s=>s.source!=='received');
+    if(!state.showUsed) list = list.filter(s=>remainingOf(s)>0);
+  }
+  if(state.filterCategory!=='all') list = list.filter(s=>s.category===state.filterCategory);
+  if(state.filterShape!=='all') list = list.filter(s=>(s.shape||detectShape(s.aspect))===state.filterShape);
+  if(state.tagSearch.trim()){
+    const q = state.tagSearch.trim().toLowerCase();
+    list = list.filter(s=>
+      (s.tags||[]).some(t=>t.toLowerCase().includes(q)) ||
+      (s.name||'').toLowerCase().includes(q)
+    );
+  }
+  if(state.sortBy==='price-desc') list.sort((a,b)=>b.price-a.price);
+  else if(state.sortBy==='price-asc') list.sort((a,b)=>a.price-b.price);
+  else if(state.sortBy==='category') list.sort((a,b)=>a.category.localeCompare(b.category,'ko'));
+  else list.sort((a,b)=>b.createdAt-a.createdAt);
+  return list;
+}
+
+function renderStampsView(){
+  const list = visibleStamps();
+  const sum = selectedTotal();
+
+  let body;
+  if(state.stamps.length===0){
+    body = `
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#C7C7CC" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <p>아직 모은 우표가 없어요.<br>스캔 탭에서 첫 우표를 등록해보세요.</p>
+      </div>`;
+  } else if(list.length===0){
+    body = `<div class="empty-state"><p>이 조건에 맞는 우표가 없어요.</p></div>`;
+  } else {
+    body = `<div class="grid">${list.map(s=>stampCardHtml(s)).join('')}</div>`;
+  }
+
+  return `
+    <div class="toolbar">
+      <select id="filterCategory">
+        <option value="all" ${state.filterCategory==='all'?'selected':''}>전체 분류</option>
+        ${allCategoryNames().map(c=>`<option value="${escapeAttr(c)}" ${state.filterCategory===c?'selected':''}>${escapeAttr(c)}</option>`).join('')}
+      </select>
+      <select id="filterShape">
+        <option value="all" ${state.filterShape==='all'?'selected':''}>전체 모양</option>
+        ${SHAPES.map(sh=>`<option value="${sh}" ${state.filterShape===sh?'selected':''}>${sh}</option>`).join('')}
+      </select>
+    </div>
+    <div class="toolbar">
+      <select id="sortBy">
+        <option value="date" ${state.sortBy==='date'?'selected':''}>최근 등록순</option>
+        <option value="price-desc" ${state.sortBy==='price-desc'?'selected':''}>가격 높은순</option>
+        <option value="price-asc" ${state.sortBy==='price-asc'?'selected':''}>가격 낮은순</option>
+        <option value="category" ${state.sortBy==='category'?'selected':''}>종류순</option>
+      </select>
+    </div>
+    <div class="toolbar">
+      <input type="text" id="tagSearch" placeholder="태그 · 이름으로 검색" value="${escapeAttr(state.tagSearch)}">
+      ${state.stampSource!=='received' ? `<button class="btn secondary" id="toggleSelection">${state.selectionMode?'선택 종료':'선택 모드'}</button>` : ''}
+    </div>
+    <div class="toggle-row">
+      ${state.stampSource!=='received' ? `<button class="chip ${state.showUsed?'active':''}" id="toggleShowUsed">사용한 우표 ${state.showUsed?'숨기기':'보기'}</button>` : ''}
+      <button class="chip ${state.stampSource==='received'?'active':''}" id="toggleStampSource">${state.stampSource==='received'?'보유 우표 표시하기':'받은 우표 표시하기'}</button>
+    </div>
+    ${body}
+    ${state.focusedStampId ? renderStampPopup() : ''}
+    ${(state.selectionMode && state.stampSource!=='received') ? renderSelectionBar(sum) : ''}
+  `;
+}
+
+function renderSelectionBar(sum, target){
+  let diffHtml = '';
+  if(target!=null){
+    const diff = sum - target;
+    if(diff>0) diffHtml = `<span class="diff-over"> · ${fmt(diff)}원 초과</span>`;
+    else if(diff<0) diffHtml = `<span class="diff-under"> · ${fmt(-diff)}원 부족</span>`;
+    else diffHtml = `<span> · 정확히 일치</span>`;
+  }
+  let actionBtn;
+  if(state.selectionContext==='postcard-form') actionBtn = `<button id="confirmPostcardSelection">폼으로 돌아가기</button>`;
+  else actionBtn = `<div class="selection-bar-actions"><button id="clearSelection">선택 해제</button><button id="selToPostcard">엽서 등록하기</button></div>`;
+  return `
+    <div class="selection-bar">
+      <div>${selectedUnitCount()}장 선택 · <span class="sum num">${fmt(sum)}원</span>${diffHtml}</div>
+      ${actionBtn}
+    </div>
+  `;
+}
+
+function stampCardHtml(s){
+  const selCount = state.selectedCounts[s.id]||0;
+  const selected = selCount>0;
+  const remaining = remainingOf(s);
+  const disableSelect = state.selectionMode && maxSelectableFor(s)<=0;
+  const qtyBadge = (s.quantity||1)>1 ? `${remaining}/${s.quantity}` : null;
+  return `
+    <div class="stamp-card ${selected?'selected':''}" data-id="${s.id}" data-disable="${disableSelect?'1':'0'}">
+      ${stampFrameHtml(s.image, remaining<=0, '', '', s.aspect, qtyBadge)}
+      ${state.selectionMode ? `<div class="check">${selCount>0?selCount:''}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderStampPopup(){
+  const s = stampById(state.focusedStampId);
+  if(!s) return '';
+  if(state.editingStampId===s.id) return renderEditPopup(s);
+
+  return `
+    <div class="stamp-popup-backdrop" id="stampPopupBackdrop">
+      <div class="stamp-popup">
+        <div class="sp-top"><button class="sheet-close" id="closeDetail">✕</button></div>
+        <div class="sp-head">
+          <div class="sp-name">${escapeAttr(s.name||'(이름 없음)')}</div>
+          <div class="sp-cat"><span class="cat-dot" style="background:${catColor(s.category)}"></span>${escapeAttr(s.category)} · ${escapeAttr(s.shape||detectShape(s.aspect))}</div>
+          <div class="sp-price num">${fmt(s.price)}원 ${s.country?('· '+escapeAttr(s.country)):''}</div>
+        </div>
+        ${s.tags && s.tags.length ? `<div class="tag-row">${s.tags.map(t=>`<span class="tag-chip">#${escapeAttr(t)}</span>`).join('')}</div>` : ''}
+        <div class="qty-summary-row">
+          <div class="qty-summary-item"><span class="qty-summary-num">${s.quantity||1}</span><span class="qty-summary-label">총 개수</span></div>
+          <div class="qty-summary-item"><span class="qty-summary-num" style="color:var(--teal, #34C759);">${remainingOf(s)}</span><span class="qty-summary-label">남은개수</span></div>
+          <div class="qty-summary-item"><span class="qty-summary-num" style="color:var(--ink-soft);">${s.usedCount||0}</span><span class="qty-summary-label">사용개수</span></div>
+        </div>
+        ${state.deleteConfirmId===s.id ? `
+          <div class="hint" style="color:#FF3B30;">정말 삭제할까요? 되돌릴 수 없어요.</div>
+          <div class="btn-row"><button class="btn secondary" id="cancelDelete">취소</button><button class="btn red" id="confirmDelete">삭제</button></div>
+        ` : `
+          <div class="btn-col">
+            <button class="btn secondary btn-block" id="viewPhotoBtn">사진 보기</button>
+            <div class="btn-row" style="margin-top:0;">
+              <button class="btn secondary" id="editStampBtn">수정</button>
+              <button class="btn red" id="deleteStampBtn">삭제</button>
+            </div>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+function renderEditPopup(s){
+  const d = state.editDraft;
+  const showCustom = state.customCatDraft && state.customCatDraft.context==='edit';
+  return `
+    <div class="stamp-popup-backdrop" id="stampPopupBackdrop">
+      <div class="stamp-popup">
+        <div class="sp-top"><button class="sheet-close" id="closeDetail">✕</button></div>
+        <div class="cutout-wrap">${stampFrameHtml(s.image, false, 'width:42%;margin:0 auto 10px;display:block;', '', s.aspect)}</div>
+        <label class="btn secondary btn-block" for="editStampPhotoInput" style="text-align:center;display:block;margin-bottom:12px;">사진 다시 찍기 (꼭짓점 보정)</label>
+        <input type="file" id="editStampPhotoInput" accept="image/*" capture="environment" style="display:none;">
+        <div class="field" style="margin-top:0;">
+          <label>분류</label>
+          <select id="editDraftCategory">${categoryOptionsHtml(d.category, true)}</select>
+        </div>
+        ${showCustom ? customCatInputHtml() : ''}
+        <div class="field">
+          <label>모양</label>
+          <div class="toggle-row">${SHAPES.map(sh=>`<button class="chip ${d.shape===sh?'active':''}" data-editshape="${sh}">${sh}</button>`).join('')}</div>
+        </div>
+        <div class="field"><label>이름</label><input id="editDraftName" type="text" value="${escapeAttr(d.name)}"></div>
+        <div class="field"><label>태그 (쉼표로 구분)</label><input id="editDraftTags" type="text" value="${escapeAttr(d.tags)}"></div>
+        <div class="field"><label>발행국가</label><input id="editDraftCountry" type="text" value="${escapeAttr(d.country)}"></div>
+        <div class="field"><label>가격(원)</label><input id="editDraftPrice" type="number" min="0" step="10" value="${d.price}"></div>
+        <div class="field"><label>보유 수량</label><input id="editDraftQuantity" type="number" min="${Math.max(1, s.usedCount||0)}" max="99" step="1" value="${d.quantity}">
+          <div class="hint">이미 ${s.usedCount||0}개 사용됨 · ${s.usedCount||0}개 미만으로는 줄일 수 없어요</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn secondary" id="cancelEditStamp">취소</button>
+          <button class="btn red" id="saveEditStamp">저장</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function postcardFrameHtml(pc){
+  const img = pc.imageFront || pc.imageBack;
+  const aspect = pc.imageFront ? pc.imageFrontAspect : pc.imageBackAspect;
+  const badge = pc.type==='received' ? '받음' : '보냄';
+  const html = photoFrameHtml(img, aspect, badge);
+  const badgeStyle = pc.type==='received' ? 'background:#34C759;' : '';
+  return badgeStyle ? html.replace('class="qty-badge"', `class="qty-badge" style="${badgeStyle}"`) : html;
+}
+function postcardCardHtml(pc){
+  return `<div class="stamp-card" data-pcid="${pc.id}">${postcardFrameHtml(pc)}</div>`;
+}
+function visiblePostcards(){
+  let list = state.postcards.slice();
+  if(state.pcFilterType!=='all') list = list.filter(pc=>(pc.type||'sent')===state.pcFilterType);
+  if(state.pcFilterMailType!=='all') list = list.filter(pc=>pc.mailTypeId===state.pcFilterMailType);
+  if(state.pcSearch.trim()){
+    const q = state.pcSearch.trim().toLowerCase();
+    list = list.filter(pc=>
+      (pc.sender||'').toLowerCase().includes(q) ||
+      (pc.receiver||'').toLowerCase().includes(q) ||
+      (pc.memo||'').toLowerCase().includes(q) ||
+      (pc.postcrossingId||'').toLowerCase().includes(q) ||
+      (pc.mailTypeLabel||'').toLowerCase().includes(q)
+    );
+  }
+  if(state.pcSortBy==='date-asc') list.sort((a,b)=>a.date-b.date);
+  else list.sort((a,b)=>b.date-a.date);
+  return list;
+}
+
+function renderPostcardsView(){
+  if(state.postcardFormOpen) return renderPostcardForm();
+
+  if(state.postcards.length===0){
+    return `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#C7C7CC" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+      <p>아직 등록된 엽서가 없어요.<br>스캔 탭에서 엽서를 찍어 등록해보세요.</p>
+    </div>`;
+  }
+
+  const list = visiblePostcards();
+  const toolbar = `
+    <div class="toolbar">
+      <select id="pcFilterType">
+        <option value="all" ${state.pcFilterType==='all'?'selected':''}>전체 구분</option>
+        <option value="sent" ${state.pcFilterType==='sent'?'selected':''}>보낸 엽서</option>
+        <option value="received" ${state.pcFilterType==='received'?'selected':''}>받은 엽서</option>
+      </select>
+      <select id="pcSortBy">
+        <option value="date-desc" ${state.pcSortBy==='date-desc'?'selected':''}>최근 등록순</option>
+        <option value="date-asc" ${state.pcSortBy==='date-asc'?'selected':''}>오래된순</option>
+      </select>
+    </div>
+    <div class="toolbar">
+      <select id="pcFilterMailType">
+        <option value="all" ${state.pcFilterMailType==='all'?'selected':''}>전체 종류</option>
+        ${MAIL_TYPES.map(m=>`<option value="${m.id}" ${state.pcFilterMailType===m.id?'selected':''}>${escapeAttr(m.label)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="toolbar">
+      <input type="text" id="pcSearch" placeholder="보낸/받는 사람 · 메모로 검색" value="${escapeAttr(state.pcSearch)}">
+    </div>
+  `;
+  const body = list.length
+    ? `<div class="grid">${list.map(pc=>postcardCardHtml(pc)).join('')}</div>`
+    : `<div class="empty-state"><p>이 조건에 맞는 엽서가 없어요.</p></div>`;
+  return toolbar + body + (state.focusedPostcardId ? renderPostcardPopup() : '');
+}
+
+function renderPostcardPopup(){
+  const pc = state.postcards.find(p=>p.id===state.focusedPostcardId);
+  if(!pc) return '';
+  const isReceived = pc.type==='received';
+  const stampGroups = isReceived ? groupStampIds(pc.receivedStampIds||[]) : groupStampIds(pc.stampIds||[]);
+  const diff = pc.totalPrice - pc.targetPrice;
+  const routeLine = (pc.sender || pc.receiver) ? `${escapeAttr(pc.sender||'?')} → ${escapeAttr(pc.receiver||'?')}` : '';
+  return `
+    <div class="stamp-popup-backdrop" id="postcardPopupBackdrop">
+      <div class="stamp-popup">
+        <div class="sp-top"><button class="sheet-close" id="closePostcardDetail">✕</button></div>
+        <div class="sp-head">
+          <div class="sp-name">${new Date(pc.date).toLocaleDateString('ko-KR')} · ${isReceived?'받은 엽서':'보낸 엽서'}</div>
+          <div class="sp-cat">${escapeAttr(pc.mailTypeLabel||'')}${routeLine?(' · '+routeLine):''}</div>
+          ${!isReceived ? `<div class="sp-price num">${fmt(pc.totalPrice)}원${pc.targetPrice?(' · 기준 '+fmt(pc.targetPrice)+'원'):''}</div>` : ''}
+        </div>
+        ${(!isReceived && diff!==0) ? `<div class="diff-line ${diff>0?'over':'under'}" style="margin-bottom:10px;">${diff>0?`${fmt(diff)}원 초과`:`${fmt(-diff)}원 부족`}</div>` : ''}
+        ${pc.postcrossingId ? `<div class="hint" style="margin-bottom:6px;">PC ID · ${escapeAttr(pc.postcrossingId)}</div>` : ''}
+        ${pc.memo ? `<div class="postcard-memo">“${escapeAttr(pc.memo)}”</div>` : ''}
+        <div class="pc-photo-row" style="margin:10px 0;">
+          <div class="pc-form-photo-slot">
+            <span class="pc-slot-label">앞면</span>
+            ${photoFrameHtml(pc.imageFront, pc.imageFrontAspect, null, 'data-pcpopupphoto="front"')}
+          </div>
+          <div class="pc-form-photo-slot">
+            <span class="pc-slot-label">뒷면</span>
+            ${photoFrameHtml(pc.imageBack, pc.imageBackAspect, null, 'data-pcpopupphoto="back"')}
+          </div>
+        </div>
+        ${stampGroups.length ? `<div class="field"><label>${isReceived?'받은 우표':'붙인 우표'}</label><div class="selected-strip">${stampGroups.map(g=>stampFrameHtml(g.stamp.image, false, '', `data-viewstamp="${g.stamp.id}"`, g.stamp.aspect, g.count>1?('×'+g.count):null)).join('')}</div></div>` : ''}
+        ${state.postcardDeleteConfirmId===pc.id ? `
+          <div class="hint" style="color:#FF3B30;margin-top:10px;">정말 삭제할까요? 붙였던 우표들은 다시 미사용 상태로 돌아가요.</div>
+          <div class="btn-row"><button class="btn secondary" id="cancelPcDeleteInPopup">취소</button><button class="btn red" id="confirmPcDeleteInPopup">삭제</button></div>
+        ` : `
+          <div class="btn-row" style="margin-top:12px;">
+            <button class="btn secondary" id="editPcInPopup">수정</button>
+            <button class="btn red" id="deletePcInPopup">삭제</button>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+function draftStampsChosen(){
+  const d = state.postcardDraft;
+  if(!d) return [];
+  return (d.stampIds||[]).map(id=>stampById(id)).filter(Boolean);
+}
+function draftStampsGrouped(){
+  const d = state.postcardDraft;
+  if(!d) return [];
+  return groupStampIds(d.stampIds||[]);
+}
+
+function draftReceivedStampsGrouped(){
+  const d = state.postcardDraft;
+  if(!d) return [];
+  return groupStampIds(d.receivedStampIds||[]);
+}
+
+function renderPostcardForm(){
+  const d = state.postcardDraft;
+  const isReceived = d.type==='received';
+  const stamps = draftStampsChosen();
+  const total = stamps.reduce((t,s)=>t+Number(s.price||0),0);
+  const target = d.mailTypeId==='custom' ? (Number(d.customTarget)||0) : ((MAIL_TYPES.find(m=>m.id===d.mailTypeId)||{}).price||0);
+  const diff = total - target;
+  const receivedGroups = draftReceivedStampsGrouped();
+
+  return `
+    <div class="calc-card">
+      <div class="eyebrow" style="margin-bottom:6px;">${state.postcardFormMode==='create' ? '새 엽서 등록' : '엽서 정보 수정'}</div>
+
+      <div class="field" style="margin-top:0;"><label>구분</label></div>
+      <div class="toggle-row">
+        <button class="chip ${d.type!=='received'?'active':''}" data-pctype="sent">보낸 엽서</button>
+        <button class="chip ${d.type==='received'?'active':''}" data-pctype="received">받은 엽서</button>
+      </div>
+
+      <div class="field"><label>엽서 사진 (앞면·뒷면, 선택)</label></div>
+      <div class="pc-form-photo-row">
+        <div class="pc-form-photo-slot">
+          <span class="pc-slot-label">앞면</span>
+          ${photoFrameHtml(d.imageFront, d.imageFrontAspect, null)}
+        </div>
+        <div class="pc-form-photo-slot">
+          <span class="pc-slot-label">뒷면</span>
+          ${photoFrameHtml(d.imageBack, d.imageBackAspect, null)}
+        </div>
+      </div>
+      <div class="pc-form-photo-actions">
+        <label class="btn secondary" for="pcPhotoFrontInput" style="text-align:center;padding:9px 12px;font-size:12.5px;">앞면 사진 ${d.imageFront?'변경':'추가'}</label>
+        <input type="file" id="pcPhotoFrontInput" accept="image/*" style="display:none;">
+        <label class="btn secondary" for="pcPhotoBackInput" style="text-align:center;padding:9px 12px;font-size:12.5px;">뒷면 사진 ${d.imageBack?'변경':'추가'}</label>
+        <input type="file" id="pcPhotoBackInput" accept="image/*" style="display:none;">
+        ${(d.imageFront||d.imageBack) ? `<button class="btn secondary" id="removePcPhoto" style="text-align:center;padding:9px 12px;font-size:12.5px;">사진 모두 삭제</button>` : ''}
+      </div>
+
+      <div class="field"><label>보낸 사람</label><input id="pcSender" type="text" value="${escapeAttr(d.sender)}" placeholder="예: 나"></div>
+      <div class="field"><label>받는 사람</label><input id="pcReceiver" type="text" value="${escapeAttr(d.receiver)}" placeholder="예: Anna (Germany)"></div>
+      <div class="field"><label>포스트크로싱 엽서 번호 (선택)</label><input id="pcPostcrossingId" type="text" value="${escapeAttr(d.postcrossingId)}" placeholder="예: KR-1234567"></div>
+
+      ${!isReceived ? `
+        <div class="field"><label>우편 종류</label></div>
+        ${mailTypeChipsHtml(d.mailTypeId, 'pcmailtype')}
+        ${d.mailTypeId==='custom' ? `
+          <div class="field"><label>우편 종류 이름 (선택 · 예: 소포, 등기)</label><input id="pcCustomLabel" type="text" value="${escapeAttr(d.customLabel)}" placeholder="비워두면 '기타'로 표시돼요"></div>
+          <div class="field"><label>목표 금액 (원)</label><input id="pcCustomTarget" type="number" min="0" step="10" value="${d.customTarget}"></div>
+        ` : ''}
+
+        <div class="field">
+          <label>붙인 우표 · ${stamps.length}장 · <span class="num">${fmt(total)}원</span></label>
+          ${stamps.length ? `<div class="selected-strip">${draftStampsGrouped().map(g=>stampFrameHtml(g.stamp.image, false, '', '', g.stamp.aspect, g.count>1?('×'+g.count):null)).join('')}</div>` : ''}
+          ${(stamps.length && diff!==0) ? `<div class="diff-line ${diff>0?'over':'under'}">${diff>0?`${fmt(diff)}원 초과`:`${fmt(-diff)}원 부족`}</div>` : ''}
+          <button class="btn secondary btn-block" id="pickForPostcard" style="margin-top:10px;">컬렉션에서 우표 선택</button>
+        </div>
+      ` : `
+        <div class="field">
+          <label>받은 우표 · ${receivedGroups.reduce((t,g)=>t+g.count,0)}장</label>
+          ${receivedGroups.length ? `<div class="selected-strip">${receivedGroups.map(g=>stampFrameHtml(g.stamp.image, false, '', '', g.stamp.aspect, g.count>1?('×'+g.count):null)).join('')}</div>` : `<div class="hint">엽서에 붙어 온 우표를 사진 찍어 바로 받은 우표 목록에 추가할 수 있어요.</div>`}
+          <label class="btn secondary btn-block" for="pcReceivedStampInput" style="text-align:center;display:block;margin-top:10px;">우표 사진 추가</label>
+          <input type="file" id="pcReceivedStampInput" accept="image/*" capture="environment" style="display:none;">
+        </div>
+      `}
+
+      <div class="field"><label>메모</label><textarea id="pcMemo" placeholder="자유롭게 적어주세요">${escapeAttr(d.memo)}</textarea></div>
+
+      <div class="btn-row">
+        <button class="btn secondary" id="cancelPostcardForm">취소</button>
+        <button class="btn red" id="savePostcardForm">저장</button>
+      </div>
+    </div>
+  `;
+}
+
+/* ===================== 요금표 탭 ===================== */
+function renderCalc(){
+  return `
+    <div class="eyebrow">우편 요금표</div>
+    <h2 class="section-title">우표값 확인은 여기서</h2>
+
+    <div class="calc-card">
+      <div class="field" style="margin-top:0;"><label>국내 우편</label></div>
+      <table class="rate-table">
+        <tr><td>엽서</td><td class="num">470원</td></tr>
+        <tr><td>서신 (규격, ~25g)</td><td class="num">500원</td></tr>
+        <tr><td>서신 (규격외, ~50g)</td><td class="num">520원</td></tr>
+      </table>
+      <div class="hint">50g 초과 시 50g마다 120원, 1kg 초과 시 200g마다 120원, 2kg 초과 시 1kg마다 400원씩 가산돼요. 6kg 넘으면 보통우편으로는 못 보내요.</div>
+    </div>
+
+    <div class="calc-card">
+      <div class="field" style="margin-top:0;"><label>해외 우편 (거리 상관없이 동일 요금)</label></div>
+      <table class="rate-table">
+        <tr><td>엽서 (항공)</td><td class="num">430원</td></tr>
+        <tr><td>엽서 (선편)</td><td class="num">310원</td></tr>
+        <tr><td>항공서간</td><td class="num">480원</td></tr>
+      </table>
+      <div class="hint">일반 해외 서신·소포는 무게와 국가군(4개 지역)에 따라 요금이 달라져요. 정확한 금액은 우체국 국제우편요금 조회에서 확인하는 게 가장 정확해요.</div>
+    </div>
+
+    <div class="calc-card">
+      <div class="field" style="margin-top:0;"><label>참고 · 발송에 제한이 있는 나라</label></div>
+      <div class="hint">
+        우크라이나는 2022년 침공 이후 항공우편이 전면 중단돼서, 현재 EU를 경유하는 우편열차로만 처리돼 배송이 매우 느려요.<br><br>
+        러시아는 2010년부터 서류를 제외한 개인 물품의 국제우편 취급을 제한하고 있어요.<br><br>
+        국가별 접수 가능 여부는 수시로 바뀌니, 중요한 엽서를 보내기 전에는 우체국 홈페이지의 접수가능국가 조회로 최신 상태를 확인하는 걸 추천해요.
+      </div>
+    </div>
+  `;
+}
+
+function mailTypeChipsHtml(selectedId, attr){
+  const chips = MAIL_TYPES.map(m=>`<button class="chip ${selectedId===m.id?'active':''}" data-${attr}="${m.id}">${m.label}</button>`).join('');
+  return `<div class="toggle-row">${chips}</div>`;
+}
+
+function expandSelectedIds(){
+  return [...state.selectedIds].flatMap(id=>Array(state.selectedCounts[id]||0).fill(id));
+}
+
+/* ---------- 엽서 CRUD ---------- */
+function blankPostcardDraft(){
+  return { imageFront:null, imageFrontAspect:null, imageBack:null, imageBackAspect:null, sender:'', receiver:'', postcrossingId:'', mailTypeId:'domestic_postcard', customTarget:470, customLabel:'', stampIds:[], receivedStampIds:[], memo:'', type:'sent' };
+}
+function openEditPostcardForm(id){
+  const pc = state.postcards.find(p=>p.id===id);
+  if(!pc) return;
+  state.postcardFormOpen = true;
+  state.postcardFormMode = 'edit';
+  state.postcardFormId = id;
+  state.postcardDraft = {
+    imageFront: pc.imageFront||pc.image||null, imageFrontAspect: pc.imageFrontAspect||null,
+    imageBack: pc.imageBack||null, imageBackAspect: pc.imageBackAspect||null,
+    sender: pc.sender||'', receiver: pc.receiver||'',
+    postcrossingId: pc.postcrossingId||'', mailTypeId: pc.mailTypeId||'domestic_postcard',
+    customTarget: pc.mailTypeId==='custom' ? pc.targetPrice : 470,
+    customLabel: pc.mailTypeId==='custom' ? (pc.mailTypeLabel||'') : '',
+    stampIds: (pc.stampIds||[]).slice(), receivedStampIds: (pc.receivedStampIds||[]).slice(),
+    memo: pc.memo||'', type: pc.type||'sent'
+  };
+  state.focusedPostcardId = null;
+  render();
+}
+function closePostcardForm(){
+  state.postcardFormOpen = false;
+  state.postcardFormId = null;
+  state.postcardDraft = null;
+  render();
+}
+
+function resizeImageFile(file, maxW, cb){
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxW/img.width);
+      const w = Math.round(img.width*scale), h = Math.round(img.height*scale);
+      const canvas = document.createElement('canvas');
+      canvas.width=w; canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      cb(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function savePostcardForm(){
+  const d = state.postcardDraft;
+  const isReceived = d.type==='received';
+  const sender = document.getElementById('pcSender').value.trim();
+  const receiver = document.getElementById('pcReceiver').value.trim();
+  const postcrossingId = document.getElementById('pcPostcrossingId').value.trim();
+  const memo = document.getElementById('pcMemo').value.trim();
+  const customTargetInput = document.getElementById('pcCustomTarget');
+  if(customTargetInput) d.customTarget = Number(customTargetInput.value)||0;
+  const customLabelInput = document.getElementById('pcCustomLabel');
+  if(customLabelInput) d.customLabel = customLabelInput.value.trim();
+
+  const stamps = isReceived ? [] : draftStampsChosen();
+  const total = isReceived ? 0 : stamps.reduce((t,s)=>t+Number(s.price||0),0);
+  const mailType = MAIL_TYPES.find(m=>m.id===d.mailTypeId);
+  const target = isReceived ? 0 : (d.mailTypeId==='custom' ? (Number(d.customTarget)||0) : (mailType?mailType.price:0));
+  const label = isReceived ? '' : (d.mailTypeId==='custom' ? ((d.customLabel||'').trim() || '기타') : (mailType ? mailType.label : '기타'));
+  const receivedStampIds = (d.receivedStampIds||[]).slice();
+
+  if(state.postcardFormMode==='create'){
+    const pc = {
+      id:uid('pc'), imageFront:d.imageFront||null, imageFrontAspect:d.imageFrontAspect||null,
+      imageBack:d.imageBack||null, imageBackAspect:d.imageBackAspect||null, sender, receiver, postcrossingId,
+      stampIds: isReceived ? [] : d.stampIds.slice(), totalPrice:total, targetPrice:target,
+      mailTypeLabel:label, mailTypeId: isReceived ? null : d.mailTypeId, date:Date.now(), memo, type:d.type||'sent',
+      receivedStampIds
+    };
+    await persistNewPostcard(pc);
+    state.postcards.unshift(pc);
+    if(!isReceived) for(const g of groupStampIds(pc.stampIds)) await claimStamp(g.stamp, g.count);
+  } else {
+    const pc = state.postcards.find(p=>p.id===state.postcardFormId);
+    if(pc){
+      if(!isReceived){
+        const oldGroups = groupStampIds(pc.stampIds||[]);
+        const newIds = d.stampIds.slice();
+        const newGroups = groupStampIds(newIds);
+        const oldCounts = {}; oldGroups.forEach(g=>{ oldCounts[g.stamp.id]=g.count; });
+        const newCounts = {}; newGroups.forEach(g=>{ newCounts[g.stamp.id]=g.count; });
+        const allIds = new Set([...Object.keys(oldCounts), ...Object.keys(newCounts)]);
+        for(const id of allIds){
+          const s = stampById(id);
+          if(!s) continue;
+          const diffCount = (newCounts[id]||0) - (oldCounts[id]||0);
+          if(diffCount>0) await claimStamp(s, diffCount);
+          else if(diffCount<0) await freeStamp(s, -diffCount);
+        }
+        pc.stampIds = newIds;
+      } else if((pc.stampIds||[]).length){
+        // 보낸 엽서 → 받은 엽서로 구분을 바꾼 경우: 붙여뒀던 우표는 다시 반납
+        for(const g of groupStampIds(pc.stampIds)) await freeStamp(g.stamp, g.count);
+        pc.stampIds = [];
+      }
+      pc.imageFront = d.imageFront||null; pc.imageFrontAspect = d.imageFrontAspect||null;
+      pc.imageBack = d.imageBack||null; pc.imageBackAspect = d.imageBackAspect||null;
+      pc.sender=sender; pc.receiver=receiver; pc.postcrossingId=postcrossingId;
+      pc.totalPrice = total; pc.targetPrice = target;
+      pc.mailTypeLabel = label; pc.mailTypeId = isReceived ? null : d.mailTypeId; pc.memo = memo; pc.type = d.type||'sent';
+      pc.receivedStampIds = receivedStampIds;
+      await persistPostcardUpdate(pc);
+    }
+  }
+  closePostcardForm();
+}
+
+async function deletePostcard(id){
+  const pc = state.postcards.find(p=>p.id===id);
+  if(!pc) return;
+  for(const g of groupStampIds(pc.stampIds||[])){ await freeStamp(g.stamp, g.count); }
+  state.postcards = state.postcards.filter(p=>p.id!==id);
+  await persistPostcardDelete(id);
+  state.postcardDeleteConfirmId = null;
+  render();
+}
+
+/* ===================== 이벤트 바인딩 ===================== */
+function attachHandlers(){
+  document.querySelectorAll('.tabbar button').forEach(b=>{
+    b.onclick = () => {
+      if(state.tab==='scan' && state.cameraOn) stopCamera();
+      state.tab = b.dataset.tab;
+      state.focusedStampId = null; state.editingStampId = null;
+      render();
+    };
+  });
+
+  if(state.cornerStep){
+    const cancelCornerBtn = document.getElementById('cancelCorner');
+    if(cancelCornerBtn) cancelCornerBtn.onclick = cancelCorner;
+    const confirmCornerBtn = document.getElementById('confirmCorner');
+    if(confirmCornerBtn) confirmCornerBtn.onclick = confirmCorner;
+    document.querySelectorAll('.corner-handle').forEach(h=>{
+      const idx = Number(h.dataset.idx);
+      h.onpointerdown = (e)=>beginCornerDrag(idx, e);
+      h.ontouchstart = (e)=>beginCornerDrag(idx, e);
+    });
+  }
+
+  if(state.tab==='scan'){
+    document.querySelectorAll('[data-scanmode]').forEach(b=>{
+      b.onclick = ()=>{
+        if(state.cameraOn) stopCamera();
+        state.scanMode = b.dataset.scanmode;
+        state.capturedImage = null; state.cornerStep = false; state.scanError = null;
+        state.postcardScanDraft = null; state.postcardScanAwaitingBack = false;
+        render();
+      };
+    });
+    const skipBackBtn = document.getElementById('skipPostcardBack');
+    if(skipBackBtn) skipBackBtn.onclick = ()=>{ if(state.cameraOn) stopCamera(); finalizePostcardScan(); };
+
+    const startBtn = document.getElementById('startCameraBtn');
+    if(startBtn) startBtn.onclick = startCamera;
+    const shutter = document.getElementById('shutterBtn');
+    if(shutter) shutter.onclick = captureFrame;
+    const fileInput = document.getElementById('fileUpload');
+    if(fileInput) fileInput.onchange = (e) => { if(e.target.files[0]) handleFileUpload(e.target.files[0]); };
+    const cancelBtn = document.getElementById('cancelCapture');
+    if(cancelBtn) cancelBtn.onclick = () => { state.capturedImage=null; state.capturedAspect=null; state.scanShape='정사각형'; state.suggestion=null; state.scanFields=null; state.scanError=null; state.customCatDraft=null; render(); };
+    const saveBtn = document.getElementById('saveCapture');
+    if(saveBtn) saveBtn.onclick = saveCapturedStamp;
+    document.querySelectorAll('#main [data-shape]').forEach(b=>{
+      b.onclick = ()=>{ state.scanShape = b.dataset.shape; render(); };
+    });
+    if(state.scanFields){
+      const fName = document.getElementById('editName');
+      if(fName) fName.oninput = (e)=>{ state.scanFields.name = e.target.value; };
+      const fTags = document.getElementById('editTags');
+      if(fTags) fTags.oninput = (e)=>{ state.scanFields.tags = e.target.value; };
+      const fCountry = document.getElementById('editCountry');
+      if(fCountry) fCountry.oninput = (e)=>{ state.scanFields.country = e.target.value; };
+      const fPrice = document.getElementById('editPrice');
+      if(fPrice) fPrice.oninput = (e)=>{ state.scanFields.price = e.target.value; };
+      const fQty = document.getElementById('editQuantity');
+      if(fQty) fQty.oninput = (e)=>{ state.scanFields.quantity = e.target.value; };
+    }
+
+    const catSel = document.getElementById('editCategory');
+    if(catSel) catSel.onchange = (e)=>{
+      if(e.target.value==='__custom__'){ state.customCatDraft = {context:'scan', value:''}; }
+      else { if(state.suggestion) state.suggestion.category = e.target.value; state.customCatDraft = null; }
+      render();
+    };
+    const addBtn = document.getElementById('addCustomCat');
+    if(addBtn) addBtn.onclick = async ()=>{
+      const input = document.getElementById('customCatInput');
+      const name = input.value.trim();
+      if(!name) return;
+      if(!allCategoryNames().includes(name)){
+        const color = CUSTOM_PALETTE[state.customCategories.length % CUSTOM_PALETTE.length];
+        state.customCategories.push({name, color});
+        await persistCustomCategories();
+      }
+      if(state.customCatDraft.context==='scan' && state.suggestion) state.suggestion.category = name;
+      if(state.customCatDraft.context==='edit' && state.editDraft) state.editDraft.category = name;
+      state.customCatDraft = null;
+      render();
+    };
+  }
+
+  if(state.tab==='collection'){
+    document.querySelectorAll('[data-collectiontab]').forEach(b=>{
+      b.onclick = ()=>{
+        state.collectionSubTab = b.dataset.collectiontab;
+        state.focusedStampId = null; state.editingStampId = null;
+        render();
+      };
+    });
+
+    if(state.collectionSubTab==='stamps'){
+      const fc = document.getElementById('filterCategory');
+      if(fc) fc.onchange = (e)=>{ state.filterCategory = e.target.value; render(); };
+      const fsh = document.getElementById('filterShape');
+      if(fsh) fsh.onchange = (e)=>{ state.filterShape = e.target.value; render(); };
+      const sb = document.getElementById('sortBy');
+      if(sb) sb.onchange = (e)=>{ state.sortBy = e.target.value; render(); };
+      const ts = document.getElementById('tagSearch');
+      if(ts) ts.oninput = (e)=>{ state.tagSearch = e.target.value; render(); };
+      const tsu = document.getElementById('toggleShowUsed');
+      if(tsu) tsu.onclick = ()=>{ state.showUsed = !state.showUsed; render(); };
+      const tss = document.getElementById('toggleStampSource');
+      if(tss) tss.onclick = ()=>{
+        state.stampSource = state.stampSource==='received' ? 'owned' : 'received';
+        state.selectionMode = false; state.selectedIds = new Set(); state.selectedCounts = {}; state.selectionContext = null;
+        state.focusedStampId = null;
+        render();
+      };
+      const tsel = document.getElementById('toggleSelection');
+      if(tsel) tsel.onclick = ()=>{
+        state.selectionMode = !state.selectionMode;
+        if(!state.selectionMode){ state.selectedIds = new Set(); state.selectedCounts = {}; state.selectionContext = null; }
+        state.focusedStampId = null;
+        render();
+      };
+      document.querySelectorAll('.stamp-card').forEach(card=>{
+        card.onclick = ()=>{
+          const id = card.dataset.id;
+          if(state.selectionMode){
+            if(card.dataset.disable==='1') return;
+            const s = stampById(id);
+            if(!s) return;
+            const max = maxSelectableFor(s);
+            if(max<=0) return;
+            const cur = state.selectedCounts[id]||0;
+            if(cur>=max){
+              state.selectedCounts[id] = 0;
+              state.selectedIds.delete(id);
+            } else {
+              state.selectedCounts[id] = cur+1;
+              state.selectedIds.add(id);
+            }
+            render();
+          } else {
+            state.editingStampId = null;
+            state.deleteConfirmId = null;
+            state.focusedStampId = state.focusedStampId===id ? null : id;
+            render();
+          }
+        };
+      });
+      const clearSel = document.getElementById('clearSelection');
+      if(clearSel) clearSel.onclick = ()=>{ state.selectedIds = new Set(); state.selectedCounts = {}; render(); };
+      const selToPc = document.getElementById('selToPostcard');
+      if(selToPc) selToPc.onclick = ()=>{
+        const ids = expandSelectedIds();
+        state.postcardFormOpen = true;
+        state.postcardFormMode = 'create';
+        state.postcardFormId = null;
+        state.postcardDraft = blankPostcardDraft();
+        state.postcardDraft.stampIds = ids;
+        state.selectionMode = false;
+        state.selectedIds = new Set();
+        state.selectedCounts = {};
+        state.selectionContext = null;
+        state.collectionSubTab = 'postcards';
+        render();
+      };
+      const confirmPcSel = document.getElementById('confirmPostcardSelection');
+      if(confirmPcSel) confirmPcSel.onclick = ()=>{
+        if(state.postcardDraft) state.postcardDraft.stampIds = expandSelectedIds();
+        state.selectionMode = false; state.selectionContext = null; state.selectedIds = new Set(); state.selectedCounts = {};
+        state.collectionSubTab = 'postcards'; state.postcardFormOpen = true;
+        render();
+      };
+
+      const closeDetail = document.getElementById('closeDetail');
+      if(closeDetail) closeDetail.onclick = ()=>{ state.focusedStampId=null; state.editingStampId=null; render(); };
+      const popupBackdrop = document.getElementById('stampPopupBackdrop');
+      if(popupBackdrop) popupBackdrop.onclick = (e)=>{ if(e.target===popupBackdrop){ state.focusedStampId=null; state.editingStampId=null; render(); } };
+      const viewPhotoBtn = document.getElementById('viewPhotoBtn');
+      if(viewPhotoBtn) viewPhotoBtn.onclick = ()=>{ const s = stampById(state.focusedStampId); if(s) openViewer(s.image); };
+      const editBtn = document.getElementById('editStampBtn');
+      if(editBtn) editBtn.onclick = ()=>{
+        const s = stampById(state.focusedStampId);
+        state.editDraft = { category:s.category, shape:s.shape||detectShape(s.aspect), name:s.name||'', tags:(s.tags||[]).join(', '), country:s.country||'', price:s.price||0, quantity:s.quantity||1 };
+        state.editingStampId = s.id;
+        render();
+      };
+      const delBtn = document.getElementById('deleteStampBtn');
+      if(delBtn) delBtn.onclick = ()=>{ state.deleteConfirmId = state.focusedStampId; render(); };
+      const cancelDel = document.getElementById('cancelDelete');
+      if(cancelDel) cancelDel.onclick = ()=>{ state.deleteConfirmId=null; render(); };
+      const confirmDel = document.getElementById('confirmDelete');
+      if(confirmDel) confirmDel.onclick = async ()=>{
+        const id = state.deleteConfirmId;
+        state.stamps = state.stamps.filter(s=>s.id!==id);
+        await persistStampDelete(id);
+        state.focusedStampId=null; state.deleteConfirmId=null;
+        render();
+      };
+
+      const editCatSel = document.getElementById('editDraftCategory');
+      if(editCatSel) editCatSel.onchange = (e)=>{
+        if(e.target.value==='__custom__'){ state.customCatDraft = {context:'edit', value:''}; }
+        else { state.editDraft.category = e.target.value; state.customCatDraft = null; }
+        render();
+      };
+      document.querySelectorAll('[data-editshape]').forEach(b=>{
+        b.onclick = ()=>{ state.editDraft.shape = b.dataset.editshape; render(); };
+      });
+      if(state.editDraft){
+        const edName = document.getElementById('editDraftName');
+        if(edName) edName.oninput = (e)=>{ state.editDraft.name = e.target.value; };
+        const edTags = document.getElementById('editDraftTags');
+        if(edTags) edTags.oninput = (e)=>{ state.editDraft.tags = e.target.value; };
+        const edCountry = document.getElementById('editDraftCountry');
+        if(edCountry) edCountry.oninput = (e)=>{ state.editDraft.country = e.target.value; };
+        const edPrice = document.getElementById('editDraftPrice');
+        if(edPrice) edPrice.oninput = (e)=>{ state.editDraft.price = e.target.value; };
+        const edQty = document.getElementById('editDraftQuantity');
+        if(edQty) edQty.oninput = (e)=>{ state.editDraft.quantity = e.target.value; };
+      }
+      const editStampPhotoInput = document.getElementById('editStampPhotoInput');
+      if(editStampPhotoInput) editStampPhotoInput.onchange = (e)=>{
+        const file = e.target.files[0];
+        if(!file) return;
+        readRawImage(file, 1000, (dataUrl)=>{ startCornerStep(dataUrl, 'edit-stamp'); });
+        e.target.value = '';
+      };
+      const addBtn2 = document.getElementById('addCustomCat');
+      if(addBtn2 && !document.getElementById('editCategory')) addBtn2.onclick = async ()=>{
+        const input = document.getElementById('customCatInput');
+        const name = input.value.trim();
+        if(!name) return;
+        if(!allCategoryNames().includes(name)){
+          const color = CUSTOM_PALETTE[state.customCategories.length % CUSTOM_PALETTE.length];
+          state.customCategories.push({name, color});
+          await persistCustomCategories();
+        }
+        state.editDraft.category = name;
+        state.customCatDraft = null;
+        render();
+      };
+      const cancelEdit = document.getElementById('cancelEditStamp');
+      if(cancelEdit) cancelEdit.onclick = ()=>{ state.editingStampId=null; state.editDraft=null; state.customCatDraft=null; render(); };
+      const saveEdit = document.getElementById('saveEditStamp');
+      if(saveEdit) saveEdit.onclick = async ()=>{
+        const s = stampById(state.editingStampId);
+        const cat = document.getElementById('editDraftCategory').value;
+        if(cat==='__custom__') return;
+        s.category = cat;
+        s.shape = state.editDraft.shape || detectShape(s.aspect);
+        s.name = document.getElementById('editDraftName').value.trim();
+        s.tags = document.getElementById('editDraftTags').value.split(',').map(t=>t.trim()).filter(Boolean);
+        s.country = document.getElementById('editDraftCountry').value.trim();
+        s.price = Number(document.getElementById('editDraftPrice').value)||0;
+        s.quantity = Math.max(Math.max(1, s.usedCount||0), Math.min(99, Number(document.getElementById('editDraftQuantity').value)||1));
+        await persistStampUpdate(s);
+        state.editingStampId = null; state.editDraft = null;
+        render();
+      };
+    }
+
+    if(state.collectionSubTab==='postcards'){
+      if(state.postcardFormOpen){
+        const photoFrontInput = document.getElementById('pcPhotoFrontInput');
+        if(photoFrontInput) photoFrontInput.onchange = (e)=>{
+          const file = e.target.files[0];
+          if(!file) return;
+          readRawImage(file, 1000, (dataUrl)=>{ startCornerStep(dataUrl, 'postcard-form-front'); });
+          e.target.value = '';
+        };
+        const photoBackInput = document.getElementById('pcPhotoBackInput');
+        if(photoBackInput) photoBackInput.onchange = (e)=>{
+          const file = e.target.files[0];
+          if(!file) return;
+          readRawImage(file, 1000, (dataUrl)=>{ startCornerStep(dataUrl, 'postcard-form-back'); });
+          e.target.value = '';
+        };
+        const removePhoto = document.getElementById('removePcPhoto');
+        if(removePhoto) removePhoto.onclick = ()=>{
+          state.postcardDraft.imageFront = null; state.postcardDraft.imageFrontAspect = null;
+          state.postcardDraft.imageBack = null; state.postcardDraft.imageBackAspect = null;
+          render();
+        };
+        const receivedStampInput = document.getElementById('pcReceivedStampInput');
+        if(receivedStampInput) receivedStampInput.onchange = (e)=>{
+          const file = e.target.files[0];
+          if(!file) return;
+          readRawImage(file, 1000, (dataUrl)=>{ startCornerStep(dataUrl, 'received-stamp'); });
+          e.target.value = '';
+        };
+        document.querySelectorAll('[data-pcmailtype]').forEach(b=>{
+          b.onclick = ()=>{ state.postcardDraft.mailTypeId = b.dataset.pcmailtype; render(); };
+        });
+        document.querySelectorAll('[data-pctype]').forEach(b=>{
+          b.onclick = ()=>{ state.postcardDraft.type = b.dataset.pctype; render(); };
+        });
+        const pcTarget = document.getElementById('pcCustomTarget');
+        if(pcTarget) pcTarget.onchange = (e)=>{ state.postcardDraft.customTarget = Number(e.target.value)||0; };
+        const pcCustomLabel = document.getElementById('pcCustomLabel');
+        if(pcCustomLabel) pcCustomLabel.oninput = (e)=>{ state.postcardDraft.customLabel = e.target.value; };
+        const pcSenderInput = document.getElementById('pcSender');
+        if(pcSenderInput) pcSenderInput.oninput = (e)=>{ state.postcardDraft.sender = e.target.value; };
+        const pcReceiverInput = document.getElementById('pcReceiver');
+        if(pcReceiverInput) pcReceiverInput.oninput = (e)=>{ state.postcardDraft.receiver = e.target.value; };
+        const pcPostcrossingIdInput = document.getElementById('pcPostcrossingId');
+        if(pcPostcrossingIdInput) pcPostcrossingIdInput.oninput = (e)=>{ state.postcardDraft.postcrossingId = e.target.value; };
+        const pcMemoInput = document.getElementById('pcMemo');
+        if(pcMemoInput) pcMemoInput.oninput = (e)=>{ state.postcardDraft.memo = e.target.value; };
+        const pickForPc = document.getElementById('pickForPostcard');
+        if(pickForPc) pickForPc.onclick = ()=>{
+          state.postcardFormOpen = false;
+          state.collectionSubTab = 'stamps';
+          state.selectionMode = true;
+          state.selectionContext = 'postcard-form';
+          {
+            const grouped = groupStampIds(state.postcardDraft.stampIds);
+            state.selectedIds = new Set(grouped.map(g=>g.stamp.id));
+            state.selectedCounts = {};
+            grouped.forEach(g=>{ state.selectedCounts[g.stamp.id] = g.count; });
+          }
+          state.showUsed = true;
+          render();
+        };
+        const cancelPc = document.getElementById('cancelPostcardForm');
+        if(cancelPc) cancelPc.onclick = closePostcardForm;
+        const savePc = document.getElementById('savePostcardForm');
+        if(savePc) savePc.onclick = savePostcardForm;
+      } else {
+        const pcFilterTypeSel = document.getElementById('pcFilterType');
+        if(pcFilterTypeSel) pcFilterTypeSel.onchange = (e)=>{ state.pcFilterType = e.target.value; render(); };
+        const pcSortBySel = document.getElementById('pcSortBy');
+        if(pcSortBySel) pcSortBySel.onchange = (e)=>{ state.pcSortBy = e.target.value; render(); };
+        const pcFilterMailTypeSel = document.getElementById('pcFilterMailType');
+        if(pcFilterMailTypeSel) pcFilterMailTypeSel.onchange = (e)=>{ state.pcFilterMailType = e.target.value; render(); };
+        const pcSearchInput = document.getElementById('pcSearch');
+        if(pcSearchInput) pcSearchInput.oninput = (e)=>{ state.pcSearch = e.target.value; render(); };
+        document.querySelectorAll('.stamp-card[data-pcid]').forEach(card=>{
+          card.onclick = ()=>{
+            const id = card.dataset.pcid;
+            state.postcardDeleteConfirmId = null;
+            state.focusedPostcardId = state.focusedPostcardId===id ? null : id;
+            render();
+          };
+        });
+        const closePcDetail = document.getElementById('closePostcardDetail');
+        if(closePcDetail) closePcDetail.onclick = ()=>{ state.focusedPostcardId=null; state.postcardDeleteConfirmId=null; render(); };
+        const pcPopupBackdrop = document.getElementById('postcardPopupBackdrop');
+        if(pcPopupBackdrop) pcPopupBackdrop.onclick = (e)=>{ if(e.target===pcPopupBackdrop){ state.focusedPostcardId=null; state.postcardDeleteConfirmId=null; render(); } };
+        const editPcBtn = document.getElementById('editPcInPopup');
+        if(editPcBtn) editPcBtn.onclick = ()=>{ if(state.focusedPostcardId) openEditPostcardForm(state.focusedPostcardId); };
+        const deletePcBtn = document.getElementById('deletePcInPopup');
+        if(deletePcBtn) deletePcBtn.onclick = ()=>{ state.postcardDeleteConfirmId = state.focusedPostcardId; render(); };
+        const cancelPcDel = document.getElementById('cancelPcDeleteInPopup');
+        if(cancelPcDel) cancelPcDel.onclick = ()=>{ state.postcardDeleteConfirmId = null; render(); };
+        const confirmPcDel = document.getElementById('confirmPcDeleteInPopup');
+        if(confirmPcDel) confirmPcDel.onclick = async ()=>{
+          const id = state.postcardDeleteConfirmId;
+          state.focusedPostcardId = null;
+          await deletePostcard(id);
+        };
+        document.querySelectorAll('[data-pcpopupphoto]').forEach(img=>{
+          img.onclick = ()=>{
+            const pc = state.postcards.find(p=>p.id===state.focusedPostcardId);
+            if(!pc) return;
+            const url = img.dataset.pcpopupphoto==='back' ? pc.imageBack : pc.imageFront;
+            if(url) openViewer(url);
+          };
+        });
+        document.querySelectorAll('[data-viewstamp]').forEach(img=>{
+          img.onclick = ()=>{ const s = stampById(img.dataset.viewstamp); if(s) openViewer(s.image); };
+        });
+      }
+    }
+  }
+
+}
+
+/* ===================== 계정 · 백업 패널 ===================== */
+function renderAccountPanel(){
+  const signedIn = !!state.googleEmail;
+  return `
+    <div class="stamp-popup-backdrop" id="accountBackdrop">
+      <div class="stamp-popup">
+        <div class="sp-top"><button class="sheet-close" id="closeAccount">닫기</button></div>
+        <div class="sp-head">
+          <div class="sp-name">계정 · 백업</div>
+        </div>
+        ${signedIn ? `
+          <div class="hint">${escapeAttr(state.googleEmail)} 계정으로 연결됨</div>
+          <div class="hint">${state.driveLastBackupAt ? ('마지막 백업: '+new Date(state.driveLastBackupAt).toLocaleString('ko-KR')) : '아직 백업한 적 없어요.'}</div>
+          <div class="btn-row" style="margin-top:14px;">
+            <button class="btn red btn-block" id="driveBackupBtn" ${state.driveSyncing?'disabled':''}>지금 백업</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn secondary btn-block" id="driveRestoreBtn" ${state.driveSyncing?'disabled':''}>드라이브에서 복원</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn secondary btn-block" id="googleSignOutBtn" ${state.driveSyncing?'disabled':''}>로그아웃</button>
+          </div>
+        ` : `
+          <div class="hint">Google 계정으로 로그인하면 우표·엽서 사진과 목록을 내 구글 드라이브에 백업하고, 다른 기기에서 불러올 수 있어요.</div>
+          <div class="btn-row" style="margin-top:14px;">
+            <button class="btn red btn-block" id="googleSignInBtn">Google로 로그인</button>
+          </div>
+        `}
+        ${state.driveStatusMsg ? `<div class="hint" style="margin-top:10px;">${escapeAttr(state.driveStatusMsg)}</div>` : ''}
+      </div>
+    </div>
+  `;
+}
+function attachAccountHandlers(){
+  const abtn = document.getElementById('accountBtn');
+  if(abtn){
+    abtn.classList.toggle('connected', !!state.googleEmail);
+    abtn.onclick = ()=>{ state.accountOpen = true; state.driveStatusMsg = null; render(); };
+  }
+  if(!state.accountOpen) return;
+  const backdrop = document.getElementById('accountBackdrop');
+  if(backdrop) backdrop.onclick = (e)=>{ if(e.target===backdrop){ state.accountOpen=false; render(); } };
+  const closeBtn = document.getElementById('closeAccount');
+  if(closeBtn) closeBtn.onclick = ()=>{ state.accountOpen=false; render(); };
+  const signInBtn = document.getElementById('googleSignInBtn');
+  if(signInBtn) signInBtn.onclick = async ()=>{
+    state.driveStatusMsg = '로그인 중…'; render();
+    try{ await googleSignIn(); state.driveStatusMsg = null; }
+    catch(e){ state.driveStatusMsg = '로그인 실패: '+(e.message||e); }
+    render();
+  };
+  const signOutBtn = document.getElementById('googleSignOutBtn');
+  if(signOutBtn) signOutBtn.onclick = googleSignOut;
+  const backupBtn = document.getElementById('driveBackupBtn');
+  if(backupBtn) backupBtn.onclick = driveBackup;
+  const restoreBtn = document.getElementById('driveRestoreBtn');
+  if(restoreBtn) restoreBtn.onclick = driveRestore;
+}
+
+/* ===================== 시작 ===================== */
+(async function init(){
+  injectMaskDefs();
+  await Promise.all([loadStamps(), loadPostcards(), loadCustomCategories(), loadAccountInfo()]);
+  state.loaded = true;
+  render();
+  backfillPostcardAspects();
+})();
+</script>
+</body>
+</html>
